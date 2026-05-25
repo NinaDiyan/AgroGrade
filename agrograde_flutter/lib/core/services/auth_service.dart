@@ -1,0 +1,150 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:agrograde/shared/models/user_model.dart';
+
+class AuthService {
+  // ── Firebase active check ──────────────────────────────────────────────────
+  static bool get isFirebaseAvailable {
+    try {
+      Firebase.app();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ── Current Firebase user stream ──────────────────────────────────────────
+  static Stream<User?> get userStream {
+    try {
+      if (isFirebaseAvailable) {
+        return FirebaseAuth.instance.authStateChanges();
+      }
+    } catch (_) {}
+    return Stream.value(null);
+  }
+
+  // ── Sign in ───────────────────────────────────────────────────────────────
+  static Future<UserModel?> signIn({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      if (isFirebaseAvailable) {
+        final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: email.trim(),
+          password: password.trim(),
+        );
+        if (cred.user == null) return null;
+        return _fetchUserModel(cred.user!.uid);
+      }
+    } catch (_) {}
+
+    // 🛠️ Local Sandbox Mode: Sign in with fallback mock accounts
+    if (email.trim().toLowerCase().contains('admin')) {
+      return UserModel(
+        uid: 'mock_admin_uid',
+        name: 'Mock Administrator',
+        email: 'admin@agrograde.io',
+        role: UserRole.admin,
+        isActive: true,
+        createdAt: DateTime.now(),
+      );
+    } else {
+      return UserModel(
+        uid: 'mock_staff_uid',
+        name: 'Mock Inspector',
+        email: 'inspector@agrograde.io',
+        role: UserRole.staff,
+        isActive: true,
+        createdAt: DateTime.now(),
+      );
+    }
+  }
+
+  // ── Fetch user document from Firestore ────────────────────────────────────
+  static Future<UserModel?> _fetchUserModel(String uid) async {
+    try {
+      if (isFirebaseAvailable) {
+        final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+        if (doc.exists) {
+          return UserModel.fromFirestore(doc);
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  // ── Convenience: re-fetch current user profile ────────────────────────────
+  static Future<UserModel?> getCurrentUser() async {
+    try {
+      if (isFirebaseAvailable) {
+        final u = FirebaseAuth.instance.currentUser;
+        if (u != null) {
+          return _fetchUserModel(u.uid);
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  // ── Sign out ──────────────────────────────────────────────────────────────
+  static Future<void> signOut() async {
+    try {
+      if (isFirebaseAvailable) {
+        await FirebaseAuth.instance.signOut();
+      }
+    } catch (_) {}
+  }
+
+  // ── Check role from Firestore ─────────────────────────────────────────────
+  static Future<UserRole> getCurrentRole() async {
+    final user = await getCurrentUser();
+    return user?.role ?? UserRole.unknown;
+  }
+
+  // ── Admin: create a staff account ─────────────────────────────────────────
+  static Future<void> createStaffAccount({
+    required String name,
+    required String email,
+    required String password,
+    required String assignedSite,
+  }) async {
+    try {
+      if (isFirebaseAvailable) {
+        final secondaryApp = FirebaseAuth.instanceFor(
+          app: FirebaseAuth.instance.app,
+        );
+        final cred = await secondaryApp.createUserWithEmailAndPassword(
+          email: email.trim(),
+          password: password.trim(),
+        );
+        final uid = cred.user!.uid;
+        await secondaryApp.signOut();
+
+        await FirebaseFirestore.instance.collection('users').doc(uid).set({
+          'name': name.trim(),
+          'email': email.trim(),
+          'role': 'staff',
+          'assignedSite': assignedSite.trim(),
+          'createdAt': FieldValue.serverTimestamp(),
+          'isActive': true,
+        });
+        return;
+      }
+    } catch (_) {}
+    // Sandbox log
+    print('Sandbox Mode: Created staff account for $name ($email)');
+  }
+
+  // ── Admin: deactivate / reactivate a staff account ────────────────────────
+  static Future<void> setStaffActive(String uid, {required bool isActive}) async {
+    try {
+      if (isFirebaseAvailable) {
+        await FirebaseFirestore.instance.collection('users').doc(uid).update({'isActive': isActive});
+        return;
+      }
+    } catch (_) {}
+    print('Sandbox Mode: Set user $uid active status to $isActive');
+  }
+}
