@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -141,14 +142,53 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
         return;
       }
 
-      final bytes = await xFile.readAsBytes();
+      var bytes = await xFile.readAsBytes();
+
+      if (source == ImageSource.camera && _currentZoom > 1.0) {
+        try {
+          final decoded = img.decodeImage(bytes);
+          if (decoded != null) {
+            final double z = _currentZoom;
+            final int cropWidth = (decoded.width / z).round();
+            final int cropHeight = (decoded.height / z).round();
+            final int cropX = ((decoded.width - cropWidth) / 2).round();
+            final int cropY = ((decoded.height - cropHeight) / 2).round();
+
+            final cropped = img.copyCrop(
+              decoded,
+              x: cropX,
+              y: cropY,
+              width: cropWidth,
+              height: cropHeight,
+            );
+
+            bytes = Uint8List.fromList(img.encodeJpg(cropped, quality: 85));
+            debugPrint('[CameraScreen] Digital zoom crop applied for zoom: $_currentZoom');
+          }
+        } catch (cropError) {
+          debugPrint('[CameraScreen] Error applying digital zoom crop: $cropError');
+        }
+      }
+
       final result = await AiService.classifyBytes(bytes);
 
       String path;
       if (kIsWeb) {
         path = 'data:image/jpeg;base64,${base64Encode(bytes)}';
       } else {
-        path = xFile.path;
+        if (source == ImageSource.camera && _currentZoom > 1.0) {
+          try {
+            final file = File(xFile.path);
+            await file.writeAsBytes(bytes);
+            path = file.path;
+            debugPrint('[CameraScreen] Saved cropped image file back to disk: $path');
+          } catch (e) {
+            debugPrint('[CameraScreen] Error writing cropped image to disk: $e');
+            path = xFile.path;
+          }
+        } else {
+          path = xFile.path;
+        }
       }
 
       setState(() {
