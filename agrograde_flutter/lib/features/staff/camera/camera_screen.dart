@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,6 +50,14 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
     try {
       _cameras = await availableCameras();
       if (_cameras.isNotEmpty) {
+        final backCameraIdx = _cameras.indexWhere(
+          (c) => c.lensDirection == CameraLensDirection.back,
+        );
+        if (backCameraIdx != -1) {
+          _selectedCameraIndex = backCameraIdx;
+        } else {
+          _selectedCameraIndex = 0;
+        }
         await _setupCameraController(_cameras[_selectedCameraIndex]);
       } else {
         setState(() => _isCameraLoading = false);
@@ -86,38 +96,43 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
   Future<void> _captureAndAnalyse({required ImageSource source}) async {
     setState(() => _isAnalysing = true);
     try {
-      File? imageFile;
+      XFile? xFile;
       if (source == ImageSource.camera &&
           _cameraController != null &&
           _cameraController!.value.isInitialized) {
-        final xFile = await _cameraController!.takePicture();
-        imageFile = File(xFile.path);
+        xFile = await _cameraController!.takePicture();
       } else {
-        final xFile = await _picker.pickImage(
+        xFile = await _picker.pickImage(
           source: source,
           imageQuality: 85,
           maxWidth: 640,
           maxHeight: 640,
         );
-        if (xFile != null) {
-          imageFile = File(xFile.path);
-        }
       }
 
-      if (imageFile == null) {
+      if (xFile == null) {
         setState(() => _isAnalysing = false);
         return;
       }
 
-      final result = await AiService.classifyFile(imageFile);
+      final bytes = await xFile.readAsBytes();
+      final result = await AiService.classifyBytes(bytes);
+
+      String path;
+      if (kIsWeb) {
+        path = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      } else {
+        path = xFile.path;
+      }
+
       setState(() {
         _result = result;
-        _capturedImagePath = imageFile!.path;
+        _capturedImagePath = path;
         _isAnalysing = false;
         _showResult = true;
       });
     } catch (e) {
-      // Fallback to mock result on error (e.g. web platform or permission issues)
+      debugPrint('[CameraScreen] Error in capture/classification: $e');
       final mock = await AiService.classifyBytes(Uint8List(0));
       setState(() {
         _result = mock;
@@ -148,7 +163,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
 
     String finalImageUrl = _capturedImagePath ?? '';
 
-    if (FirestoreService.isFirebaseAvailable && _capturedImagePath != null && _capturedImagePath!.isNotEmpty) {
+    if (!kIsWeb && FirestoreService.isFirebaseAvailable && _capturedImagePath != null && _capturedImagePath!.isNotEmpty) {
       try {
         finalImageUrl = await StorageService.uploadInspectionImage(
           uid: staffId,

@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -80,25 +82,7 @@ class _HistoryTile extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: (inspection.imageUrl != null && inspection.imageUrl!.isNotEmpty)
-                  ? (inspection.imageUrl!.startsWith('http')
-                      ? Image.network(
-                          inspection.imageUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Icon(
-                            ok ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
-                            color: ok ? AppColors.forest : const Color(0xFFB23A3A),
-                            size: 22,
-                          ),
-                        )
-                      : Image.file(
-                          File(inspection.imageUrl!),
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Icon(
-                            ok ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
-                            color: ok ? AppColors.forest : const Color(0xFFB23A3A),
-                            size: 22,
-                          ),
-                        ))
+                  ? _buildSafeImage(inspection.imageUrl!, ok: ok, placeholderSize: 22)
                   : Icon(
                       ok ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
                       color: ok ? AppColors.forest : const Color(0xFFB23A3A),
@@ -173,17 +157,12 @@ class _HistoryTile extends StatelessWidget {
                     child: SizedBox(
                       height: 240,
                       width: 240,
-                      child: inspection.imageUrl!.startsWith('http')
-                          ? Image.network(
-                              inspection.imageUrl!,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => _imagePlaceholder(ok),
-                            )
-                          : Image.file(
-                              File(inspection.imageUrl!),
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => _imagePlaceholder(ok),
-                            ),
+                      child: _buildSafeImage(
+                        inspection.imageUrl!,
+                        ok: ok,
+                        fit: BoxFit.cover,
+                        placeholderSize: 48,
+                      ),
                     ),
                   ),
                 ),
@@ -282,9 +261,7 @@ class _HistoryTile extends StatelessWidget {
               child: InteractiveViewer(
                 minScale: 0.5,
                 maxScale: 4.0,
-                child: imageUrl.startsWith('http')
-                    ? Image.network(imageUrl, fit: BoxFit.contain)
-                    : Image.file(File(imageUrl), fit: BoxFit.contain),
+                child: _buildSafeImage(imageUrl, ok: true, fit: BoxFit.contain),
               ),
             ),
           ),
@@ -406,4 +383,48 @@ class _BottomNav extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget _buildSafeImage(String path, {required bool ok, BoxFit fit = BoxFit.cover, double? placeholderSize}) {
+  if (path.startsWith('data:image')) {
+    try {
+      final base64Str = path.split(',').last;
+      final bytes = base64Decode(base64Str);
+      return Image.memory(
+        bytes,
+        fit: fit,
+        errorBuilder: (context, error, stackTrace) => _imagePlaceholderStub(ok, size: placeholderSize),
+      );
+    } catch (e) {
+      return _imagePlaceholderStub(ok, size: placeholderSize);
+    }
+  }
+  if (path.startsWith('http') || path.startsWith('blob:')) {
+    return Image.network(
+      path,
+      fit: fit,
+      errorBuilder: (context, error, stackTrace) => _imagePlaceholderStub(ok, size: placeholderSize),
+    );
+  }
+  if (kIsWeb) {
+    return _imagePlaceholderStub(ok, size: placeholderSize);
+  }
+  return Image.file(
+    File(path),
+    fit: fit,
+    errorBuilder: (context, error, stackTrace) => _imagePlaceholderStub(ok, size: placeholderSize),
+  );
+}
+
+Widget _imagePlaceholderStub(bool ok, {double? size}) {
+  return Container(
+    color: const Color(0xFFF3F4F6),
+    child: Center(
+      child: Icon(
+        ok ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
+        color: ok ? AppColors.forest.withValues(alpha: 0.3) : const Color(0xFFB23A3A).withValues(alpha: 0.3),
+        size: size ?? 24,
+      ),
+    ),
+  );
 }
