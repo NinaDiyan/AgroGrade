@@ -182,7 +182,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               SizedBox(height: isCompact ? 16 : 32),
               _DevBypassPanel(),
 
-              SizedBox(height: isCompact ? 24 : 40),
+              const SizedBox(height: 16),
+              Text(
+                'v1.0.4 · Build 2026.05.25.2',
+                style: TextStyle(
+                  color: AppColors.slate.withValues(alpha: 0.35),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 0.5,
+                ),
+              ),
+
+              SizedBox(height: isCompact ? 16 : 24),
             ],
           ),
         ),
