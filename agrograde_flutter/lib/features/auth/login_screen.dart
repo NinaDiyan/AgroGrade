@@ -419,24 +419,33 @@ class _DevBypassPanel extends StatelessWidget {
       );
 }
 
-class _BypassButton extends StatelessWidget {
+class _BypassButton extends ConsumerWidget {
   final String label, route;
   final IconData icon;
   final Color color;
   const _BypassButton({required this.label, required this.icon, required this.route, required this.color});
 
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-        onPressed: () => context.go(route),
-        icon: Icon(icon, size: 16, color: color),
-        label: Text(label, style: AppTextStyles.bodySmall.copyWith(color: color, fontWeight: FontWeight.w600)),
-        style: OutlinedButton.styleFrom(
-          side: BorderSide(color: color.withValues(alpha: 0.5)),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          backgroundColor: color.withValues(alpha: 0.05),
-        ),
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    return OutlinedButton.icon(
+      onPressed: () {
+        final role = label.contains('Admin') ? UserRole.admin : UserRole.staff;
+        debugPrint('[DevBypass] Button "$label" tapped. Initiating mock login for role: $role. Target route: $route');
+        ref.read(authProvider.notifier).signInMock(role);
+        debugPrint('[DevBypass] Mock state applied successfully. Current authenticated user: ${ref.read(authProvider).user?.name} (${ref.read(authProvider).user?.role})');
+        debugPrint('[DevBypass] Navigating to: $route');
+        context.go(route);
+      },
+      icon: Icon(icon, size: 16, color: color),
+      label: Text(label, style: AppTextStyles.bodySmall.copyWith(color: color, fontWeight: FontWeight.w600)),
+      style: OutlinedButton.styleFrom(
+        side: BorderSide(color: color.withValues(alpha: 0.5)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        backgroundColor: color.withValues(alpha: 0.05),
+      ),
+    );
+  }
 }
 
 // Helper extension

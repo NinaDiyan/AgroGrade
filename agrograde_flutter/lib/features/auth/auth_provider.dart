@@ -72,6 +72,17 @@ class AuthNotifier extends Notifier<AuthState> {
     state = const AuthState();
   }
 
+  void signInMock(UserRole role) {
+    final mockUser = UserModel(
+      uid: role == UserRole.admin ? 'mock_admin_uid' : 'mock_staff_uid',
+      name: role == UserRole.admin ? 'Mock Administrator' : 'Mock Inspector',
+      email: role == UserRole.admin ? 'admin@agrograde.io' : 'inspector@agrograde.io',
+      role: role,
+      createdAt: DateTime.now(),
+    );
+    state = AuthState(user: mockUser);
+  }
+
   String _mapError(String msg) {
     final m = msg.toLowerCase();
     if (m.contains('user-not-found') || m.contains('wrong-password') || m.contains('invalid-credential')) {
