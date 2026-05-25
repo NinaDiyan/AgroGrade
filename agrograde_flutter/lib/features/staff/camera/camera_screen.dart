@@ -1,26 +1,38 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/services/ai_service.dart';
+import '../../../core/services/firestore_service.dart';
+import '../../../core/services/storage_service.dart';
+import '../../../shared/models/inspection_model.dart';
+import '../../auth/auth_provider.dart';
 
 /// Simulated camera screen — ready to swap in real camera plugin later.
-class CameraScreen extends StatefulWidget {
+class CameraScreen extends ConsumerStatefulWidget {
   const CameraScreen({super.key});
 
   @override
-  State<CameraScreen> createState() => _CameraScreenState();
+  ConsumerState<CameraScreen> createState() => _CameraScreenState();
 }
 
-class _CameraScreenState extends State<CameraScreen> with TickerProviderStateMixin {
+class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProviderStateMixin {
   late final AnimationController _scanAnim;
   bool _showResult = false;
   bool _isAnalysing = false;
   FruitClassification? _result;
+  String? _capturedImagePath;
   final _picker = ImagePicker();
+  bool _isCameraLoading = true;
+
+  CameraController? _cameraController;
+  List<CameraDescription> _cameras = [];
+  int _selectedCameraIndex = 0;
 
   @override
   void initState() {
@@ -29,42 +41,157 @@ class _CameraScreenState extends State<CameraScreen> with TickerProviderStateMix
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
+    _initCamera();
+  }
+
+  Future<void> _initCamera() async {
+    try {
+      _cameras = await availableCameras();
+      if (_cameras.isNotEmpty) {
+        await _setupCameraController(_cameras[_selectedCameraIndex]);
+      } else {
+        setState(() => _isCameraLoading = false);
+      }
+    } catch (e) {
+      debugPrint('[CameraScreen] Error listing cameras: $e');
+      setState(() => _isCameraLoading = false);
+    }
+  }
+
+  Future<void> _setupCameraController(CameraDescription cameraDescription) async {
+    final controller = CameraController(
+      cameraDescription,
+      ResolutionPreset.medium,
+      enableAudio: false,
+    );
+    _cameraController = controller;
+
+    try {
+      await controller.initialize();
+    } catch (e) {
+      debugPrint('[CameraScreen] Error initializing camera controller: $e');
+    }
+    if (mounted) {
+      setState(() => _isCameraLoading = false);
+    }
   }
 
   @override
   void dispose() {
     _scanAnim.dispose();
+    _cameraController?.dispose();
     super.dispose();
   }
 
-  Future<void> _captureAndAnalyse() async {
+  Future<void> _captureAndAnalyse({required ImageSource source}) async {
     setState(() => _isAnalysing = true);
     try {
-      // Pick from gallery or use mock if camera unavailable (web)
-      final xFile = await _picker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 85,
-        maxWidth: 640,
-        maxHeight: 640,
-      );
-      if (xFile == null) {
+      File? imageFile;
+      if (source == ImageSource.camera &&
+          _cameraController != null &&
+          _cameraController!.value.isInitialized) {
+        final xFile = await _cameraController!.takePicture();
+        imageFile = File(xFile.path);
+      } else {
+        final xFile = await _picker.pickImage(
+          source: source,
+          imageQuality: 85,
+          maxWidth: 640,
+          maxHeight: 640,
+        );
+        if (xFile != null) {
+          imageFile = File(xFile.path);
+        }
+      }
+
+      if (imageFile == null) {
         setState(() => _isAnalysing = false);
         return;
       }
-      final result = await AiService.classifyFile(File(xFile.path));
+
+      final result = await AiService.classifyFile(imageFile);
       setState(() {
         _result = result;
+        _capturedImagePath = imageFile!.path;
         _isAnalysing = false;
         _showResult = true;
       });
     } catch (e) {
-      // Fallback to mock result on error (e.g. web platform)
+      // Fallback to mock result on error (e.g. web platform or permission issues)
       final mock = await AiService.classifyBytes(Uint8List(0));
       setState(() {
         _result = mock;
+        _capturedImagePath = null;
         _isAnalysing = false;
         _showResult = true;
       });
+    }
+  }
+
+  FruitGrade _mapGrade(String g) {
+    switch (g) {
+      case 'A+': return FruitGrade.aPlus;
+      case 'A': return FruitGrade.a;
+      case 'B': return FruitGrade.b;
+      case 'C': return FruitGrade.c;
+      default: return FruitGrade.defective;
+    }
+  }
+
+  Future<void> _saveResult() async {
+    if (_result == null) return;
+
+    final user = ref.read(currentUserProvider);
+    final staffId = user?.uid ?? 'mock_staff_uid';
+    final staffName = user?.name ?? 'Mock Inspector';
+    final inspectionId = 'insp_${DateTime.now().millisecondsSinceEpoch}';
+
+    String finalImageUrl = _capturedImagePath ?? '';
+
+    if (FirestoreService.isFirebaseAvailable && _capturedImagePath != null && _capturedImagePath!.isNotEmpty) {
+      try {
+        finalImageUrl = await StorageService.uploadInspectionImage(
+          uid: staffId,
+          inspectionId: inspectionId,
+          imageFile: File(_capturedImagePath!),
+        );
+      } catch (e) {
+        debugPrint('[CameraScreen] Error uploading captured image: $e');
+      }
+    }
+
+    final inspection = InspectionModel(
+      id: inspectionId,
+      staffId: staffId,
+      staffName: staffName,
+      supplierId: 'sup_1',
+      supplierName: 'OrchardPro Farms',
+      fruit: _result!.fruitType[0].toUpperCase() + _result!.fruitType.substring(1),
+      grade: _mapGrade(_result!.grade),
+      status: _result!.isFresh ? InspectionStatus.good : InspectionStatus.defective,
+      aiConfidence: _result!.confidence,
+      timestamp: DateTime.now(),
+      imageUrl: finalImageUrl,
+    );
+
+    await FirestoreService.addInspection(inspection);
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Inspection saved successfully!', style: TextStyle(color: Colors.white)),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          margin: const EdgeInsets.all(16),
+        ),
+      );
+      setState(() {
+        _showResult = false;
+        _result = null;
+        _capturedImagePath = null;
+      });
+      context.go(AppRoutes.history);
     }
   }
 
@@ -75,7 +202,7 @@ class _CameraScreenState extends State<CameraScreen> with TickerProviderStateMix
       body: Stack(
         children: [
           // ── Simulated viewfinder ─────────────────────────────────────
-          _Viewfinder(),
+          _Viewfinder(controller: _cameraController, isLoading: _isCameraLoading),
 
           // ── Top bar ──────────────────────────────────────────────────
           SafeArea(
@@ -136,34 +263,55 @@ class _CameraScreenState extends State<CameraScreen> with TickerProviderStateMix
             ),
           ),
 
-          // ── Capture button ───────────────────────────────────────────
+          // ── Capture & Gallery buttons ─────────────────────────────────
           Positioned(
             bottom: 80,
             left: 0, right: 0,
-            child: Center(
-              child: _isAnalysing
-                  ? const CircularProgressIndicator(color: AppColors.mint)
-                  : GestureDetector(
-                      onTap: _captureAndAnalyse,
-                      child: Container(
-                        width: 80, height: 80,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white,
-                          border: Border.all(color: AppColors.mint, width: 4),
-                          boxShadow: [
-                            BoxShadow(color: AppColors.forest.withValues(alpha: 0.6), blurRadius: 20, spreadRadius: 4),
-                          ],
-                        ),
-                        child: Center(
-                          child: Container(
-                            width: 56, height: 56,
-                            decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.forest),
-                            child: const Icon(Icons.camera_alt_rounded, color: AppColors.mint, size: 26),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Gallery button
+                _glassButton(
+                  icon: Icons.photo_library_rounded,
+                  onTap: () => _captureAndAnalyse(source: ImageSource.gallery),
+                ),
+                const SizedBox(width: 24),
+                // Main Camera button
+                _isAnalysing
+                    ? const CircularProgressIndicator(color: AppColors.mint)
+                    : GestureDetector(
+                        onTap: () => _captureAndAnalyse(source: ImageSource.camera),
+                        child: Container(
+                          width: 80, height: 80,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white,
+                            border: Border.all(color: AppColors.mint, width: 4),
+                            boxShadow: [
+                              BoxShadow(color: AppColors.forest.withValues(alpha: 0.6), blurRadius: 20, spreadRadius: 4),
+                            ],
+                          ),
+                          child: Center(
+                            child: Container(
+                              width: 56, height: 56,
+                              decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.forest),
+                              child: const Icon(Icons.camera_alt_rounded, color: AppColors.mint, size: 26),
+                            ),
                           ),
                         ),
                       ),
+                const SizedBox(width: 24),
+                // Invisible dummy button to balance the layout centered
+                Opacity(
+                  opacity: 0,
+                  child: IgnorePointer(
+                    child: _glassButton(
+                      icon: Icons.photo_library_rounded,
+                      onTap: () {},
                     ),
+                  ),
+                ),
+              ],
             ),
           ),
 
@@ -172,6 +320,7 @@ class _CameraScreenState extends State<CameraScreen> with TickerProviderStateMix
             _ResultSheet(
               result: _result!,
               onClose: () => setState(() { _showResult = false; _result = null; }),
+              onSave: _saveResult,
             ),
         ],
       ),
@@ -212,39 +361,72 @@ class _CameraScreenState extends State<CameraScreen> with TickerProviderStateMix
 
 
 class _Viewfinder extends StatelessWidget {
+  final CameraController? controller;
+  final bool isLoading;
+  const _Viewfinder({this.controller, required this.isLoading});
+
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            colors: [Color(0xFF2b3a36), Color(0xFF0f1a17), Color(0xFF060a09)],
-            center: Alignment(0, -0.3),
-            radius: 1.2,
+  Widget build(BuildContext context) {
+    if (isLoading) {
+      return Container(
+        color: Colors.black,
+        child: const Center(
+          child: CircularProgressIndicator(
+            valueColor: AlwaysStoppedAnimation<Color>(AppColors.mint),
           ),
         ),
-        child: Stack(
-          children: [
-            // Grid overlay
-            Positioned.fill(
-              child: CustomPaint(painter: _GridPainter()),
+      );
+    }
+    if (controller != null && controller!.value.isInitialized) {
+      return ClipRect(
+        child: SizedBox(
+          width: double.infinity,
+          height: double.infinity,
+          child: FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: controller!.value.previewSize!.height,
+              height: controller!.value.previewSize!.width,
+              child: CameraPreview(controller!),
             ),
-            // Simulated fruit blob
-            Positioned(
-              top: MediaQuery.of(context).size.height * 0.28,
-              left: MediaQuery.of(context).size.width * 0.5 - 100,
-              child: Container(
-                width: 200, height: 200,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const RadialGradient(
-                    colors: [Color(0xFFC6402D), Color(0xFF8E2A1F), Colors.transparent],
-                    stops: [0, 0.55, 1],
-                  ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: RadialGradient(
+          colors: [Color(0xFF2b3a36), Color(0xFF0f1a17), Color(0xFF060a09)],
+          center: Alignment(0, -0.3),
+          radius: 1.2,
+        ),
+      ),
+      child: Stack(
+        children: [
+          // Grid overlay
+          Positioned.fill(
+            child: CustomPaint(painter: _GridPainter()),
+          ),
+          // Simulated fruit blob
+          Positioned(
+            top: MediaQuery.of(context).size.height * 0.28,
+            left: MediaQuery.of(context).size.width * 0.5 - 100,
+            child: Container(
+              width: 200, height: 200,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const RadialGradient(
+                  colors: [Color(0xFFC6402D), Color(0xFF8E2A1F), Colors.transparent],
+                  stops: [0, 0.55, 1],
                 ),
               ),
             ),
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _GridPainter extends CustomPainter {
@@ -296,7 +478,8 @@ class _Corner extends StatelessWidget {
 class _ResultSheet extends StatelessWidget {
   final FruitClassification result;
   final VoidCallback onClose;
-  const _ResultSheet({required this.result, required this.onClose});
+  final VoidCallback onSave;
+  const _ResultSheet({required this.result, required this.onClose, required this.onSave});
 
   @override
   Widget build(BuildContext context) => Positioned(
@@ -386,7 +569,7 @@ class _ResultSheet extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: onClose,
+                      onPressed: onSave,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.forest,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

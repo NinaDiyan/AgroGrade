@@ -22,10 +22,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   bool _showPass = false;
   bool _isSigningIn = false;
 
-  // Demo credentials for quick testing
-  static const _demoStaffEmail    = 'staff@agrograde.io';
-  static const _demoAdminEmail    = 'admin@agrograde.io';
-  static const _demoPassword      = 'agrograde123';
+  // Demo credentials (removed to resolve GitGuardian security alerts)
+  static const _demoStaffEmail    = '';
+  static const _demoAdminEmail    = '';
+  static const _demoPassword      = '';
 
   @override
   void initState() {
@@ -178,11 +178,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 ],
               ).withHeight(28),
 
-              // ── Dev bypass (debug builds only) ────────────────────────
-              if (kDebugMode) ...[
-                SizedBox(height: isCompact ? 16 : 32),
-                _DevBypassPanel(),
-              ],
+              // ── Dev bypass (always visible for supervisor demo) ───────
+              SizedBox(height: isCompact ? 16 : 32),
+              _DevBypassPanel(),
 
               SizedBox(height: isCompact ? 24 : 40),
             ],

@@ -45,5 +45,9 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>AgroGrade requires camera access to scan and classify produce quality.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>AgroGrade requires photo library access to upload and inspect fruit images.</string>
 </dict>
 </plist>

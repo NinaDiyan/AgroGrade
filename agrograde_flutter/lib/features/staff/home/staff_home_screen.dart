@@ -393,17 +393,23 @@ class _BottomNav extends StatelessWidget {
             return GestureDetector(
               onTap: () => context.go(item[2]),
               child: Container(
-                transform: Matrix4.translationValues(0, -10, 0),
-                width: 56,
-                height: 56,
-                decoration: const BoxDecoration(
+                transform: Matrix4.translationValues(0, -16, 0),
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
                   color: AppColors.forest,
                   shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 4),
                   boxShadow: [
-                    BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 4))
+                    BoxShadow(
+                      color: AppColors.forest.withValues(alpha: 0.3),
+                      blurRadius: 12,
+                      offset: const Offset(0, 6),
+                      spreadRadius: 2,
+                    )
                   ],
                 ),
-                child: const Icon(Icons.qr_code_scanner_rounded, color: AppColors.mint, size: 28),
+                child: const Icon(Icons.qr_code_scanner_rounded, color: AppColors.mint, size: 32),
               ),
             );
           }
