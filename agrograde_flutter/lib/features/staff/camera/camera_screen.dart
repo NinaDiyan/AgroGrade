@@ -35,6 +35,9 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
   CameraController? _cameraController;
   List<CameraDescription> _cameras = [];
   int _selectedCameraIndex = 0;
+  double _minZoom = 1.0;
+  double _maxZoom = 1.0;
+  double _currentZoom = 1.0;
 
   @override
   void initState() {
@@ -78,11 +81,34 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
 
     try {
       await controller.initialize();
+      final minZ = await controller.getMinZoomLevel();
+      final maxZ = await controller.getMaxZoomLevel();
+      if (mounted) {
+        setState(() {
+          _minZoom = minZ;
+          _maxZoom = maxZ;
+          _currentZoom = minZ;
+        });
+      }
     } catch (e) {
-      debugPrint('[CameraScreen] Error initializing camera controller: $e');
+      debugPrint('[CameraScreen] Error initializing camera controller / zoom: $e');
     }
     if (mounted) {
       setState(() => _isCameraLoading = false);
+    }
+  }
+
+  Future<void> _setZoom(double zoom) async {
+    if (_cameraController == null || !_cameraController!.value.isInitialized) return;
+    try {
+      double target = zoom.clamp(_minZoom, _maxZoom);
+      await _cameraController!.setZoomLevel(target);
+      setState(() {
+        _currentZoom = target;
+      });
+      debugPrint('[CameraScreen] Zoom set to $target');
+    } catch (e) {
+      debugPrint('[CameraScreen] Error setting zoom level: $e');
     }
   }
 
@@ -269,6 +295,56 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
             ),
           ),
 
+          // ── Zoom controls ────────────────────────────────────────────
+          Positioned(
+            bottom: 150,
+            left: 40,
+            right: 40,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _zoomQuickButton('1x', 1.0),
+                    if (_maxZoom > 1.0) ...[
+                      const SizedBox(width: 16),
+                      _zoomQuickButton('2x', 2.0.clamp(_minZoom, _maxZoom)),
+                      const SizedBox(width: 16),
+                      _zoomQuickButton('4x', 4.0.clamp(_minZoom, _maxZoom)),
+                    ],
+                  ],
+                ),
+                if (_maxZoom > _minZoom) ...[
+                  const SizedBox(height: 6),
+                  SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      activeTrackColor: AppColors.mint,
+                      inactiveTrackColor: Colors.white24,
+                      thumbColor: Colors.white,
+                      overlayColor: AppColors.mint.withValues(alpha: 0.2),
+                      valueIndicatorColor: AppColors.forest,
+                      valueIndicatorTextStyle: const TextStyle(color: Colors.white, fontSize: 10),
+                    ),
+                    child: SizedBox(
+                      height: 24,
+                      child: Slider(
+                        value: _currentZoom,
+                        min: _minZoom,
+                        max: _maxZoom,
+                        divisions: 10,
+                        label: '${_currentZoom.toStringAsFixed(1)}x',
+                        onChanged: (val) {
+                          _setZoom(val);
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+
           // ── Helper label ─────────────────────────────────────────────
           Positioned(
             bottom: 220,
@@ -334,6 +410,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
           if (_showResult && _result != null)
             _ResultSheet(
               result: _result!,
+              imagePath: _capturedImagePath,
               onClose: () => setState(() { _showResult = false; _result = null; }),
               onSave: _saveResult,
             ),
@@ -372,6 +449,33 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
           child: Icon(icon, color: Colors.white, size: 18),
         ),
       );
+
+  Widget _zoomQuickButton(String label, double value) {
+    final isSelected = (_currentZoom - value).abs() < 0.1;
+    return GestureDetector(
+      onTap: () => _setZoom(value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.mint : Colors.black.withValues(alpha: 0.4),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? Colors.white : Colors.white24,
+            width: 1,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? AppColors.forest : Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 
@@ -492,9 +596,10 @@ class _Corner extends StatelessWidget {
 
 class _ResultSheet extends StatelessWidget {
   final FruitClassification result;
+  final String? imagePath;
   final VoidCallback onClose;
   final VoidCallback onSave;
-  const _ResultSheet({required this.result, required this.onClose, required this.onSave});
+  const _ResultSheet({required this.result, this.imagePath, required this.onClose, required this.onSave});
 
   @override
   Widget build(BuildContext context) => Positioned(
@@ -510,6 +615,32 @@ class _ResultSheet extends StatelessWidget {
             children: [
               Container(width: 40, height: 4, decoration: BoxDecoration(color: const Color(0xFFE5E7EB), borderRadius: BorderRadius.circular(2))),
               const SizedBox(height: 20),
+
+              if (imagePath != null && imagePath!.isNotEmpty) ...[
+                Center(
+                  child: Container(
+                    width: 140,
+                    height: 140,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.border, width: 2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.05),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: _buildResultImage(imagePath!),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
+
               Row(
                 children: [
                   Container(
@@ -620,4 +751,23 @@ class _ResultStat extends StatelessWidget {
           ],
         ),
       );
+}
+
+Widget _buildResultImage(String path) {
+  if (path.startsWith('data:image')) {
+    try {
+      final base64Str = path.split(',').last;
+      final bytes = base64Decode(base64Str);
+      return Image.memory(bytes, fit: BoxFit.cover);
+    } catch (e) {
+      return Container(color: const Color(0xFFF3F4F6), child: const Icon(Icons.broken_image_rounded, color: Colors.grey));
+    }
+  }
+  if (path.startsWith('http') || path.startsWith('blob:')) {
+    return Image.network(path, fit: BoxFit.cover);
+  }
+  if (kIsWeb) {
+    return Container(color: const Color(0xFFF3F4F6), child: const Icon(Icons.image_rounded, color: Colors.grey));
+  }
+  return Image.file(File(path), fit: BoxFit.cover);
 }
