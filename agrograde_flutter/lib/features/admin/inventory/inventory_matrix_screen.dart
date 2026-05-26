@@ -284,10 +284,28 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
                 ),
                 const SizedBox(height: 16),
                 
-                // ── Supplier dropdown and inline addition button ─────────────
+                // ── Supplier Dropdown (Always visible/safe) ──────────────────
                 suppliersAsync.when(
-                  loading: () => const Center(child: CircularProgressIndicator()),
-                  error: (err, stack) => Text('Error loading suppliers: $err'),
+                  loading: () => DropdownButtonFormField<String>(
+                    enabled: false,
+                    decoration: _buildDecoration(
+                      label: 'Supplier',
+                      placeholder: 'Loading suppliers...',
+                      prefixIcon: Icons.local_shipping_rounded,
+                    ),
+                    items: const [],
+                    onChanged: null,
+                  ),
+                  error: (err, stack) => DropdownButtonFormField<String>(
+                    enabled: false,
+                    decoration: _buildDecoration(
+                      label: 'Supplier',
+                      placeholder: 'Error loading suppliers',
+                      prefixIcon: Icons.local_shipping_rounded,
+                    ),
+                    items: const [],
+                    onChanged: null,
+                  ),
                   data: (suppliersList) {
                     final activeSuppliers = suppliersList.where((s) => s.isActive).toList();
                     
@@ -307,60 +325,54 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
                       }
                     }
 
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        DropdownButtonFormField<String>(
-                          value: (_selectedSupplierId != null && _selectedSupplierId!.isNotEmpty) ? _selectedSupplierId : null,
-                          decoration: _buildDecoration(
-                            label: 'Supplier',
-                            placeholder: 'Choose supplier',
-                            prefixIcon: Icons.local_shipping_rounded,
-                          ),
-                          dropdownColor: Colors.white,
-                          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
-                          items: [
-                            const DropdownMenuItem<String>(
-                              value: null,
-                              child: Text('No Supplier / General Batch'),
-                            ),
-                            ...activeSuppliers.map((s) => DropdownMenuItem(
-                              value: s.id,
-                              child: Text(s.name),
-                            )),
-                          ],
-                          onChanged: (val) {
-                            setState(() {
-                              _selectedSupplierId = val;
-                              if (val == null) {
-                                _selectedSupplierName = '';
-                              } else {
-                                _selectedSupplierName = activeSuppliers.firstWhere((s) => s.id == val).name;
-                              }
-                            });
-                          },
+                    return DropdownButtonFormField<String>(
+                      value: (_selectedSupplierId != null && _selectedSupplierId!.isNotEmpty) ? _selectedSupplierId : null,
+                      decoration: _buildDecoration(
+                        label: 'Supplier',
+                        placeholder: 'Choose supplier',
+                        prefixIcon: Icons.local_shipping_rounded,
+                      ),
+                      dropdownColor: Colors.white,
+                      style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                      items: [
+                        const DropdownMenuItem<String>(
+                          value: null,
+                          child: Text('No Supplier / General Batch'),
                         ),
-                        const SizedBox(height: 4),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: () => _showInlineSupplierDialog(context),
-                            icon: const Icon(Icons.add_circle_outline_rounded, size: 16, color: AppColors.forest),
-                            label: const Text('Add New Supplier'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: AppColors.forest,
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                              minimumSize: const Size(0, 32),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                          ),
-                        ),
+                        ...activeSuppliers.map((s) => DropdownMenuItem(
+                          value: s.id,
+                          child: Text(s.name),
+                        )),
                       ],
+                      onChanged: (val) {
+                        setState(() {
+                          _selectedSupplierId = val;
+                          if (val == null) {
+                            _selectedSupplierName = '';
+                          } else {
+                            _selectedSupplierName = activeSuppliers.firstWhere((s) => s.id == val).name;
+                          }
+                        });
+                      },
                     );
                   },
                 ),
-                
-                const SizedBox(height: 16),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => _showInlineSupplierDialog(context),
+                    icon: const Icon(Icons.add_circle_outline_rounded, size: 16, color: AppColors.forest),
+                    label: const Text('Add New Supplier'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.forest,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 TextFormField(
                   controller: _qtyCtrl,
                   decoration: _buildDecoration(
@@ -383,27 +395,40 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
         ),
       ),
       actions: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            const SizedBox(width: 12),
-            ElevatedButton(
-              onPressed: _loading ? null : _submit,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.forest,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                minimumSize: const Size(90, 40),
+        Padding(
+          padding: const EdgeInsets.only(left: 12, right: 12, bottom: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.adminTextMuted,
+                    side: const BorderSide(color: AppColors.adminBorder),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                ),
               ),
-              child: _loading
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : Text(_isEditing ? 'Save' : 'Create'),
-            ),
-          ],
+              const SizedBox(width: 16),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _loading ? null : _submit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.forest,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    elevation: 0,
+                  ),
+                  child: _loading
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : Text(_isEditing ? 'Save' : 'Create', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -549,27 +574,40 @@ class _InlineSupplierFormDialogState extends ConsumerState<_InlineSupplierFormDi
           ),
         ),
         actions: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-              const SizedBox(width: 12),
-              ElevatedButton(
-                onPressed: _loading ? null : _submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.forest,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  minimumSize: const Size(90, 40),
+          Padding(
+            padding: const EdgeInsets.only(left: 12, right: 12, bottom: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.adminTextMuted,
+                      side: const BorderSide(color: AppColors.adminBorder),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                    child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  ),
                 ),
-                child: _loading
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text('Create'),
-              ),
-            ],
+                const SizedBox(width: 16),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: _loading ? null : _submit,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.forest,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      elevation: 0,
+                    ),
+                    child: _loading
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Text('Create', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       );
