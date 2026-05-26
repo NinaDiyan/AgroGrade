@@ -214,6 +214,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   Widget _buildEmailField() => TextField(
         controller: _emailCtrl,
         keyboardType: TextInputType.emailAddress,
+        textInputAction: TextInputAction.next,
         style: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate),
         decoration: InputDecoration(
           prefixIcon: const Icon(Icons.mail_outline_rounded, size: 20, color: Color(0xFF1B4332)),
@@ -225,6 +226,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   Widget _buildPasswordField() => TextField(
         controller: _passCtrl,
         obscureText: !_showPass,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _signIn(),
         style: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate),
         decoration: InputDecoration(
           prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20, color: Color(0xFF1B4332)),

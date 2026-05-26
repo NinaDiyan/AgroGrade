@@ -257,6 +257,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
     );
 
     await ref.read(inspectionRepoProvider).addInspection(inspection);
+    ref.invalidate(todayCountsProvider);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
