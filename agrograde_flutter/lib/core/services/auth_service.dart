@@ -118,17 +118,20 @@ class AuthService {
     required String password,
     required String assignedSite,
   }) async {
-    try {
-      if (isFirebaseAvailable) {
-        final secondaryApp = FirebaseAuth.instanceFor(
-          app: FirebaseAuth.instance.app,
+    if (isFirebaseAvailable) {
+      FirebaseApp? tempApp;
+      try {
+        tempApp = await Firebase.initializeApp(
+          name: 'TempRegisterApp',
+          options: Firebase.app().options,
         );
-        final cred = await secondaryApp.createUserWithEmailAndPassword(
+        final secondaryAuth = FirebaseAuth.instanceFor(app: tempApp);
+        final cred = await secondaryAuth.createUserWithEmailAndPassword(
           email: email.trim(),
           password: password.trim(),
         );
         final uid = cred.user!.uid;
-        await secondaryApp.signOut();
+        await secondaryAuth.signOut();
 
         await FirebaseFirestore.instance.collection('users').doc(uid).set({
           'name': name.trim(),
@@ -138,21 +141,36 @@ class AuthService {
           'createdAt': FieldValue.serverTimestamp(),
           'isActive': true,
         });
-        return;
+      } catch (e) {
+        debugPrint('[AuthService] Create staff account error: $e');
+        rethrow;
+      } finally {
+        if (tempApp != null) {
+          try {
+            await tempApp.delete();
+          } catch (_) {}
+        }
       }
-    } catch (_) {}
+      return;
+    }
+
     // Sandbox log
-    print('Sandbox Mode: Created staff account for $name ($email)');
+    debugPrint('Sandbox Mode: Created staff account for $name ($email)');
   }
 
   // ── Admin: deactivate / reactivate a staff account ────────────────────────
   static Future<void> setStaffActive(String uid, {required bool isActive}) async {
-    try {
-      if (isFirebaseAvailable) {
+    if (isFirebaseAvailable) {
+      try {
         await FirebaseFirestore.instance.collection('users').doc(uid).update({'isActive': isActive});
-        return;
+      } catch (e) {
+        debugPrint('[AuthService] Set staff active error: $e');
+        rethrow;
       }
-    } catch (_) {}
-    print('Sandbox Mode: Set user $uid active status to $isActive');
+      return;
+    }
+
+    // Sandbox log
+    debugPrint('Sandbox Mode: Set user $uid active status to $isActive');
   }
 }
