@@ -4,6 +4,26 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/supplier_model.dart';
 import '../../../core/providers/supplier_providers.dart';
 
+// Predefined Malaysian States/Territories for location data integrity
+const List<String> _malaysianStates = [
+  'Johor',
+  'Kedah',
+  'Kelantan',
+  'Melaka',
+  'Negeri Sembilan',
+  'Pahang',
+  'Penang',
+  'Perak',
+  'Perlis',
+  'Sabah',
+  'Sarawak',
+  'Selangor',
+  'Terengganu',
+  'Kuala Lumpur',
+  'Putrajaya',
+  'Labuan',
+];
+
 class SupplierManagementScreen extends ConsumerWidget {
   const SupplierManagementScreen({super.key});
 
@@ -70,7 +90,9 @@ class SupplierManagementScreen extends ConsumerWidget {
                 );
               }
               return Column(
-                children: suppliers.asMap().entries.map((e) => _SupplierCard(supplier: e.value, index: e.key)).toList(),
+                children: suppliers.asMap().entries.map((e) {
+                  return _SupplierCard(index: e.key + 1, supplier: e.value);
+                }).toList(),
               );
             },
           ),
@@ -95,18 +117,12 @@ class _SupplierFormDialog extends ConsumerStatefulWidget {
 }
 
 class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
+  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameCtrl;
   late final TextEditingController _emailCtrl;
-  String _selectedState = 'Selangor';
+  String? _selectedLocation;
   bool _isActive = true;
   bool _loading = false;
-
-  final List<String> _states = [
-    'Johor', 'Kedah', 'Kelantan', 'Melaka', 'Negeri Sembilan',
-    'Pahang', 'Perak', 'Perlis', 'Pulau Pinang', 'Sabah',
-    'Sarawak', 'Selangor', 'Terengganu', 'Kuala Lumpur',
-    'Putrajaya', 'Labuan'
-  ];
 
   bool get _isEditing => widget.existing != null;
 
@@ -115,16 +131,22 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.existing?.name ?? '');
     _emailCtrl = TextEditingController(text: widget.existing?.contactEmail ?? '');
-    _isActive = widget.existing?.isActive ?? true;
-
-    if (widget.existing != null) {
-      final existingLoc = widget.existing!.location;
-      // Just take the state name if it has ", MY" appended
-      final cleanLoc = existingLoc.replaceAll(', MY', '').trim();
-      if (_states.contains(cleanLoc)) {
-        _selectedState = cleanLoc;
-      }
+    
+    // Validate if existing location matches predefined state; fallback if not
+    final existingLoc = widget.existing?.location;
+    if (existingLoc != null && _malaysianStates.contains(existingLoc)) {
+      _selectedLocation = existingLoc;
+    } else if (existingLoc != null && existingLoc.isNotEmpty) {
+      // Find closest match or default to first
+      _selectedLocation = _malaysianStates.firstWhere(
+        (s) => s.toLowerCase() == existingLoc.toLowerCase().trim(),
+        orElse: () => _malaysianStates.first,
+      );
+    } else {
+      _selectedLocation = _malaysianStates.first;
     }
+
+    _isActive = widget.existing?.isActive ?? true;
   }
 
   @override
@@ -134,52 +156,134 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
     super.dispose();
   }
 
-  InputDecoration _inputDecor(String label) {
+  InputDecoration _inputDecoration({
+    required String label,
+    required String placeholder,
+    required IconData prefixIcon,
+  }) {
     return InputDecoration(
       labelText: label,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      hintText: placeholder,
+      prefixIcon: Icon(prefixIcon, color: AppColors.forest, size: 20),
+      labelStyle: const TextStyle(color: AppColors.adminTextMuted),
+      hintStyle: const TextStyle(color: AppColors.adminTextFaint),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.adminBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.adminBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.forest, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.error, width: 1),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.error, width: 2),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(_isEditing ? 'Edit Supplier' : 'Add Supplier', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
         content: SizedBox(
-          width: 380,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: _nameCtrl, decoration: _inputDecor('Supplier Name (e.g., OrchardPro)'), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
-              const SizedBox(height: 16),
-              TextField(controller: _emailCtrl, decoration: _inputDecor('Contact Email'), keyboardType: TextInputType.emailAddress, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                value: _selectedState,
-                decoration: _inputDecor('Location (State)'),
-                dropdownColor: Colors.white,
-                items: _states.map((st) => DropdownMenuItem(value: st, child: Text(st))).toList(),
-                onChanged: (val) {
-                  if (val != null) setState(() => _selectedState = val);
-                },
-                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+          width: 400,
+          child: Form(
+            key: _formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _nameCtrl,
+                    decoration: _inputDecoration(
+                      label: 'Supplier Name',
+                      placeholder: 'e.g. GreenValley Farms',
+                      prefixIcon: Icons.business_rounded,
+                    ),
+                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) {
+                        return 'Please enter supplier name';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _emailCtrl,
+                    decoration: _inputDecoration(
+                      label: 'Contact Email',
+                      placeholder: 'e.g. contact@greenvalley.com',
+                      prefixIcon: Icons.email_rounded,
+                    ),
+                    keyboardType: TextInputType.emailAddress,
+                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) {
+                        return 'Please enter email address';
+                      }
+                      final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
+                      if (!regex.hasMatch(val.trim())) {
+                        return 'Please enter a valid email';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    value: _selectedLocation,
+                    decoration: _inputDecoration(
+                      label: 'Location / State',
+                      placeholder: 'Select location state',
+                      prefixIcon: Icons.location_on_rounded,
+                    ),
+                    dropdownColor: Colors.white,
+                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                    items: _malaysianStates.map((state) => DropdownMenuItem(
+                      value: state,
+                      child: Text(state),
+                    )).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() => _selectedLocation = val);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  SwitchListTile(
+                    title: const Text('Active Status', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.adminText)),
+                    subtitle: const Text('Allows staff to select this supplier', style: TextStyle(fontSize: 11, color: AppColors.adminTextMuted)),
+                    value: _isActive,
+                    activeColor: AppColors.forest,
+                    onChanged: (val) => setState(() => _isActive = val),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              SwitchListTile(
-                title: const Text('Active', style: TextStyle(fontSize: 14)),
-                value: _isActive,
-                activeColor: AppColors.forest,
-                onChanged: (val) => setState(() => _isActive = val),
-                contentPadding: EdgeInsets.zero,
-              ),
-            ],
+            ),
           ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: _loading ? null : _submit,
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.forest, foregroundColor: Colors.white, minimumSize: const Size(80, 38)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.forest,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              minimumSize: const Size(90, 40),
+            ),
             child: _loading
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                 : Text(_isEditing ? 'Save' : 'Create'),
@@ -188,21 +292,16 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
       );
 
   Future<void> _submit() async {
-    if (_nameCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Supplier name is required')));
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
+    
     setState(() => _loading = true);
     try {
       final repo = ref.read(supplierRepoProvider);
-      // Append country automatically
-      final fullLocation = '$_selectedState, MY';
-      
       if (_isEditing) {
         await repo.update(widget.existing!.id, {
           'name': _nameCtrl.text.trim(),
           'contactEmail': _emailCtrl.text.trim(),
-          'location': fullLocation,
+          'location': _selectedLocation,
           'isActive': _isActive,
         });
       } else {
@@ -210,7 +309,7 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
           id: '',
           name: _nameCtrl.text.trim(),
           contactEmail: _emailCtrl.text.trim(),
-          location: fullLocation,
+          location: _selectedLocation ?? 'Selangor',
           isActive: _isActive,
           goodRate: 0.0,
           totalInspections: 0,
@@ -227,9 +326,9 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
 // ── Supplier Card ────────────────────────────────────────────────────────────
 
 class _SupplierCard extends ConsumerWidget {
-  final SupplierModel supplier;
   final int index;
-  const _SupplierCard({required this.supplier, required this.index});
+  final SupplierModel supplier;
+  const _SupplierCard({required this.index, required this.supplier});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -256,7 +355,12 @@ class _SupplierCard extends ConsumerWidget {
             Container(
               width: 36, height: 36,
               decoration: BoxDecoration(color: AppColors.mintLight, borderRadius: BorderRadius.circular(8)),
-              child: const Icon(Icons.local_shipping_rounded, color: AppColors.forest, size: 18),
+              child: Center(
+                child: Text(
+                  '#$index',
+                  style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.forest, fontSize: 13),
+                ),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -264,7 +368,6 @@ class _SupplierCard extends ConsumerWidget {
                 spacing: 8, runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text('${index + 1}.', style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminTextMuted)),
                   Text(supplier.name, style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminText)),
                   _StatusBadge(isActive: supplier.isActive),
                 ],
@@ -296,7 +399,12 @@ class _SupplierCard extends ConsumerWidget {
         Container(
           width: 44, height: 44,
           decoration: BoxDecoration(color: AppColors.mintLight, borderRadius: BorderRadius.circular(12)),
-          child: const Icon(Icons.local_shipping_rounded, color: AppColors.forest, size: 22),
+          child: Center(
+            child: Text(
+              '#$index',
+              style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.forest, fontSize: 15),
+            ),
+          ),
         ),
         const SizedBox(width: 16),
         Expanded(
@@ -304,7 +412,6 @@ class _SupplierCard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(children: [
-                Text('${index + 1}. ', style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminTextMuted)),
                 Flexible(child: Text(supplier.name, style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminText), overflow: TextOverflow.ellipsis)),
                 const SizedBox(width: 8),
                 _StatusBadge(isActive: supplier.isActive),

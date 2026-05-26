@@ -57,7 +57,9 @@ class UserManagementScreen extends ConsumerWidget {
             error: (err, stack) => Center(child: Text('Error loading accounts: $err')),
             data: (users) {
               if (users.isEmpty) return _EmptyState();
-              return Column(children: users.asMap().entries.map((e) => _UserCard(user: e.value, index: e.key)).toList());
+              return Column(
+                children: users.asMap().entries.map((e) => _UserCard(index: e.key + 1, user: e.value)).toList(),
+              );
             },
           ),
         ],
@@ -70,12 +72,49 @@ class UserManagementScreen extends ConsumerWidget {
   }
 }
 
+// ── Shared decoration builder for standardizing form inputs ─────────────────
+
+InputDecoration _buildStandardDecoration({
+  required String label,
+  required String placeholder,
+  required IconData prefixIcon,
+}) {
+  return InputDecoration(
+    labelText: label,
+    hintText: placeholder,
+    prefixIcon: Icon(prefixIcon, color: AppColors.forest, size: 20),
+    labelStyle: const TextStyle(color: AppColors.adminTextMuted),
+    hintStyle: const TextStyle(color: AppColors.adminTextFaint),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: AppColors.adminBorder),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: AppColors.adminBorder),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: AppColors.forest, width: 2),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: AppColors.error, width: 1),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: AppColors.error, width: 2),
+    ),
+  );
+}
+
 // ── User Card ────────────────────────────────────────────────────────────────
 
 class _UserCard extends ConsumerWidget {
-  final UserModel user;
   final int index;
-  const _UserCard({required this.user, required this.index});
+  final UserModel user;
+  const _UserCard({required this.index, required this.user});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Container(
@@ -84,9 +123,16 @@ class _UserCard extends ConsumerWidget {
         decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.adminBorder)),
         child: Row(
           children: [
-            SizedBox(
-              width: 28,
-              child: Text('${index + 1}.', style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminTextMuted)),
+            Container(
+              width: 36, height: 36,
+              margin: const EdgeInsets.only(right: 12),
+              decoration: BoxDecoration(color: AppColors.adminBg, borderRadius: BorderRadius.circular(8)),
+              child: Center(
+                child: Text(
+                  '#$index',
+                  style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.adminTextMuted, fontSize: 13),
+                ),
+              ),
             ),
             CircleAvatar(
               radius: 22,
@@ -198,6 +244,7 @@ class _EditUserDialog extends ConsumerStatefulWidget {
 }
 
 class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
+  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameCtrl;
   late UserRole _selectedRole;
   bool _loading = false;
@@ -215,47 +262,74 @@ class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
     super.dispose();
   }
 
-  InputDecoration _inputDecor(String label) {
-    return InputDecoration(
-      labelText: label,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text('Edit User', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
         content: SizedBox(
-          width: 360,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: _nameCtrl, decoration: _inputDecor('Username'), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
-              const SizedBox(height: 16),
-              TextField(enabled: false, decoration: _inputDecor('Email (Cannot be changed)').copyWith(hintText: widget.user.email), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminTextMuted)),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<UserRole>(
-                value: _selectedRole,
-                decoration: _inputDecor('Role'),
-                dropdownColor: Colors.white,
-                items: const [
-                  DropdownMenuItem(value: UserRole.admin, child: Text('Admin')),
-                  DropdownMenuItem(value: UserRole.staff, child: Text('Staff')),
-                ],
-                onChanged: (val) {
-                  if (val != null) setState(() => _selectedRole = val);
-                },
-                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
-              ),
-            ],
+          width: 380,
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _nameCtrl,
+                  decoration: _buildStandardDecoration(
+                    label: 'Username',
+                    placeholder: 'e.g. ahmad',
+                    prefixIcon: Icons.person_rounded,
+                  ),
+                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) return 'Please enter username';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  initialValue: widget.user.email,
+                  enabled: false,
+                  decoration: _buildStandardDecoration(
+                    label: 'Email Address',
+                    placeholder: '',
+                    prefixIcon: Icons.email_rounded,
+                  ),
+                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminTextMuted),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<UserRole>(
+                  value: _selectedRole,
+                  decoration: _buildStandardDecoration(
+                    label: 'System Role',
+                    placeholder: 'Select user role',
+                    prefixIcon: Icons.shield_rounded,
+                  ),
+                  dropdownColor: Colors.white,
+                  items: const [
+                    DropdownMenuItem(value: UserRole.admin, child: Text('Admin')),
+                    DropdownMenuItem(value: UserRole.staff, child: Text('Staff')),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) setState(() => _selectedRole = val);
+                  },
+                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: _loading ? null : _submit,
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.forest, foregroundColor: Colors.white, minimumSize: const Size(80, 38)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.forest,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              minimumSize: const Size(90, 40),
+            ),
             child: _loading
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                 : const Text('Save'),
@@ -264,7 +338,7 @@ class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
       );
 
   Future<void> _submit() async {
-    if (_nameCtrl.text.trim().isEmpty) return;
+    if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
       final repo = ref.read(userRepoProvider);
@@ -291,80 +365,126 @@ class _AddStaffDialog extends StatefulWidget {
 }
 
 class _AddStaffDialogState extends State<_AddStaffDialog> {
-  final _name  = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
   final _email = TextEditingController();
-  final _pass  = TextEditingController();
+  final _pass = TextEditingController();
   UserRole _selectedRole = UserRole.staff;
   bool _loading = false;
 
-  InputDecoration _inputDecor(String label) {
-    return InputDecoration(
-      labelText: label,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    );
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _pass.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text('Add User Account', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
         content: SizedBox(
-          width: 360,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _field('Username', _name),
-              const SizedBox(height: 16),
-              _field('Email', _email, keyboard: TextInputType.emailAddress),
-              const SizedBox(height: 16),
-              _field('Password', _pass, obscure: true),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<UserRole>(
-                value: _selectedRole,
-                decoration: _inputDecor('Role'),
-                dropdownColor: Colors.white,
-                items: const [
-                  DropdownMenuItem(value: UserRole.admin, child: Text('Admin')),
-                  DropdownMenuItem(value: UserRole.staff, child: Text('Staff')),
+          width: 380,
+          child: Form(
+            key: _formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _name,
+                    decoration: _buildStandardDecoration(
+                      label: 'Username',
+                      placeholder: 'e.g. ahmad',
+                      prefixIcon: Icons.person_rounded,
+                    ),
+                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) return 'Please enter username';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _email,
+                    decoration: _buildStandardDecoration(
+                      label: 'Email Address',
+                      placeholder: 'e.g. user@agrograde.com',
+                      prefixIcon: Icons.email_rounded,
+                    ),
+                    keyboardType: TextInputType.emailAddress,
+                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) return 'Please enter email';
+                      final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
+                      if (!regex.hasMatch(val.trim())) return 'Please enter a valid email';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _pass,
+                    obscureText: true,
+                    decoration: _buildStandardDecoration(
+                      label: 'Password',
+                      placeholder: 'Minimum 6 characters',
+                      prefixIcon: Icons.lock_rounded,
+                    ),
+                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) return 'Please enter password';
+                      if (val.trim().length < 6) return 'Password must be at least 6 characters';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<UserRole>(
+                    value: _selectedRole,
+                    decoration: _buildStandardDecoration(
+                      label: 'System Role',
+                      placeholder: 'Select role',
+                      prefixIcon: Icons.shield_rounded,
+                    ),
+                    dropdownColor: Colors.white,
+                    items: const [
+                      DropdownMenuItem(value: UserRole.admin, child: Text('Admin')),
+                      DropdownMenuItem(value: UserRole.staff, child: Text('Staff')),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) setState(() => _selectedRole = val);
+                    },
+                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                  ),
                 ],
-                onChanged: (val) {
-                  if (val != null) setState(() => _selectedRole = val);
-                },
-                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
               ),
-            ],
+            ),
           ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: _loading ? null : _submit,
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.forest, foregroundColor: Colors.white, minimumSize: const Size(80, 38)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.forest,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              minimumSize: const Size(90, 40),
+            ),
             child: _loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Create'),
           ),
         ],
       );
 
-  Widget _field(String hint, TextEditingController ctrl, {TextInputType? keyboard, bool obscure = false}) =>
-      TextField(
-        controller: ctrl,
-        keyboardType: keyboard,
-        obscureText: obscure,
-        decoration: _inputDecor(hint),
-        style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
-      );
-
   Future<void> _submit() async {
-    if (_name.text.trim().isEmpty || _email.text.trim().isEmpty || _pass.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('All fields are required')));
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
       await AuthService.createStaffAccount(
-        name: _name.text,
-        email: _email.text,
-        password: _pass.text,
+        name: _name.text.trim(),
+        email: _email.text.trim(),
+        password: _pass.text.trim(),
         role: _selectedRole,
       );
       if (mounted) Navigator.pop(context);
