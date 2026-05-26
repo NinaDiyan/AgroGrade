@@ -18,7 +18,7 @@ service cloud.firestore {
 
     // ── Users ─────────────────────────────────────────────────
     match /users/{uid} {
-      allow read: if isAuthenticated();
+      allow read: if true;
       allow create: if isAdmin();
       allow update: if isOwner(uid) || isAdmin();
       allow delete: if isAdmin();

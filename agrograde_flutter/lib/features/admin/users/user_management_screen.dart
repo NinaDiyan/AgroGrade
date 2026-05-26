@@ -93,8 +93,7 @@ class _UserCard extends StatelessWidget {
                 children: [
                   Text(user.name, style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminText)),
                   Text(user.email, style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted)),
-                  if (user.assignedSite.isNotEmpty)
-                    Text('Site: ${user.assignedSite}', style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextFaint, fontSize: 10)),
+                  Text('Role: ${user.role.name.toUpperCase()}', style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextFaint, fontSize: 10)),
                 ],
               ),
             ),
@@ -134,24 +133,38 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
   final _name  = TextEditingController();
   final _email = TextEditingController();
   final _pass  = TextEditingController();
-  final _site  = TextEditingController();
+  UserRole _selectedRole = UserRole.staff;
   bool _loading = false;
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text('Add Staff Account', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
+        title: Text('Add User Account', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
         content: SizedBox(
           width: 360,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _field('Full Name', _name),
+              _field('Username', _name),
               const SizedBox(height: 12),
               _field('Email', _email, keyboard: TextInputType.emailAddress),
               const SizedBox(height: 12),
               _field('Password', _pass, obscure: true),
               const SizedBox(height: 12),
-              _field('Assigned Site', _site),
+              DropdownButtonFormField<UserRole>(
+                initialValue: _selectedRole,
+                decoration: const InputDecoration(labelText: 'Role'),
+                dropdownColor: Colors.white,
+                items: const [
+                  DropdownMenuItem(value: UserRole.admin, child: Text('Admin')),
+                  DropdownMenuItem(value: UserRole.staff, child: Text('Staff')),
+                ],
+                onChanged: (val) {
+                  if (val != null) {
+                    setState(() => _selectedRole = val);
+                  }
+                },
+                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+              ),
             ],
           ),
         ),
@@ -178,7 +191,10 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
     setState(() => _loading = true);
     try {
       await AuthService.createStaffAccount(
-        name: _name.text, email: _email.text, password: _pass.text, assignedSite: _site.text,
+        name: _name.text,
+        email: _email.text,
+        password: _pass.text,
+        role: _selectedRole,
       );
       if (mounted) Navigator.pop(context);
     } catch (e) {

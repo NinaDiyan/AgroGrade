@@ -25,15 +25,40 @@ class AuthService {
     return Stream.value(null);
   }
 
-  // ── Sign in ───────────────────────────────────────────────────────────────
   static Future<UserModel?> signIn({
     required String email,
     required String password,
   }) async {
+    String resolvedEmail = email.trim();
+    if (!resolvedEmail.contains('@')) {
+      if (isFirebaseAvailable) {
+        final query = await FirebaseFirestore.instance
+            .collection('users')
+            .where('name_lowercase', isEqualTo: resolvedEmail.toLowerCase())
+            .limit(1)
+            .get();
+        if (query.docs.isEmpty) {
+          final queryBackup = await FirebaseFirestore.instance
+              .collection('users')
+              .where('name', isEqualTo: resolvedEmail)
+              .limit(1)
+              .get();
+          if (queryBackup.docs.isEmpty) {
+            throw Exception('No account found with username: $resolvedEmail');
+          }
+          resolvedEmail = queryBackup.docs.first.get('email') as String;
+        } else {
+          resolvedEmail = query.docs.first.get('email') as String;
+        }
+      } else {
+        resolvedEmail = '$resolvedEmail@agrograde.io';
+      }
+    }
+
     if (isFirebaseAvailable) {
       try {
         final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: email.trim(),
+          email: resolvedEmail,
           password: password.trim(),
         );
         if (cred.user == null) return null;
@@ -111,12 +136,11 @@ class AuthService {
     return user?.role ?? UserRole.unknown;
   }
 
-  // ── Admin: create a staff account ─────────────────────────────────────────
   static Future<void> createStaffAccount({
     required String name,
     required String email,
     required String password,
-    required String assignedSite,
+    required UserRole role,
   }) async {
     if (isFirebaseAvailable) {
       FirebaseApp? tempApp;
@@ -135,14 +159,14 @@ class AuthService {
 
         await FirebaseFirestore.instance.collection('users').doc(uid).set({
           'name': name.trim(),
+          'name_lowercase': name.trim().toLowerCase(),
           'email': email.trim(),
-          'role': 'staff',
-          'assignedSite': assignedSite.trim(),
+          'role': role.name,
           'createdAt': FieldValue.serverTimestamp(),
           'isActive': true,
         });
       } catch (e) {
-        debugPrint('[AuthService] Create staff account error: $e');
+        debugPrint('[AuthService] Create user account error: $e');
         rethrow;
       } finally {
         if (tempApp != null) {
@@ -155,7 +179,7 @@ class AuthService {
     }
 
     // Sandbox log
-    debugPrint('Sandbox Mode: Created staff account for $name ($email)');
+    debugPrint('Sandbox Mode: Created user account for $name ($email) with role ${role.name}');
   }
 
   // ── Admin: deactivate / reactivate a staff account ────────────────────────
