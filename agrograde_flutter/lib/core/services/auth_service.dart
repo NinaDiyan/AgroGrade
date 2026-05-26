@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -29,16 +30,23 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    try {
-      if (isFirebaseAvailable) {
+    if (isFirebaseAvailable) {
+      try {
         final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
           email: email.trim(),
           password: password.trim(),
         );
         if (cred.user == null) return null;
-        return _fetchUserModel(cred.user!.uid);
+        final model = await _fetchUserModel(cred.user!.uid);
+        if (model == null) {
+          throw Exception('User profile not found in Firestore. Please verify database registration.');
+        }
+        return model;
+      } catch (e) {
+        debugPrint('[AuthService] Firebase Auth error: $e');
+        rethrow;
       }
-    } catch (_) {}
+    }
 
     // 🛠️ Local Sandbox Mode: Sign in with fallback mock accounts
     if (email.trim().toLowerCase().contains('admin')) {

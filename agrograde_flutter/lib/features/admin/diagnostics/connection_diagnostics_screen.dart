@@ -147,6 +147,7 @@ class _ConnectionDiagnosticsScreenState extends State<ConnectionDiagnosticsScree
                     backgroundColor: AppColors.forest,
                     foregroundColor: AppColors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    minimumSize: const Size(0, 40),
                   ),
                   icon: _isLoading 
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
