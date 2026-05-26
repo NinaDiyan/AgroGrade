@@ -156,47 +156,109 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
     super.dispose();
   }
 
-  InputDecoration _inputDecoration({
+  InputDecoration _buildDialogFieldDecoration({
     required String label,
     required String placeholder,
-    required IconData prefixIcon,
   }) {
     return InputDecoration(
       labelText: label,
       hintText: placeholder,
-      prefixIcon: Icon(prefixIcon, color: AppColors.forest, size: 20),
-      labelStyle: const TextStyle(color: AppColors.adminTextMuted),
-      hintStyle: const TextStyle(color: AppColors.adminTextFaint),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.adminBorder),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.adminBorder),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.forest, width: 2),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.error, width: 1),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.error, width: 2),
+      labelStyle: const TextStyle(color: AppColors.adminTextMuted, fontSize: 13),
+      hintStyle: const TextStyle(color: AppColors.adminTextFaint, fontSize: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.adminBorder)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.adminBorder)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.forest, width: 1.5)),
+      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.error)),
+      focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.error, width: 1.5)),
+    );
+  }
+
+  Widget _buildFormRow({
+    required IconData icon,
+    required Widget child,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: AppColors.forest.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: AppColors.forest, size: 22),
+          ),
+          const SizedBox(width: 14),
+          Expanded(child: child),
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+        backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(_isEditing ? 'Edit Supplier' : 'Add Supplier', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
+        titlePadding: const EdgeInsets.only(left: 24, right: 16, top: 16, bottom: 8),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        title: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    color: AppColors.forest,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.local_shipping_rounded, color: Colors.white, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _isEditing ? 'Edit Supplier' : 'Add Supplier',
+                      style: AppTextStyles.titleLarge.copyWith(
+                        color: AppColors.adminText,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _isEditing ? 'Edit supplier details below' : 'Add supplier details to get started',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.adminTextMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            InkWell(
+              onTap: () => Navigator.pop(context),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3F4F6),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.close_rounded, color: AppColors.adminText, size: 20),
+              ),
+            ),
+          ],
+        ),
         content: SizedBox(
-          width: 400,
+          width: 420,
           child: Form(
             key: _formKey,
             child: SingleChildScrollView(
@@ -204,71 +266,107 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _nameCtrl,
-                    decoration: _inputDecoration(
-                      label: 'Supplier Name',
-                      placeholder: 'e.g. GreenValley Farms',
-                      prefixIcon: Icons.business_rounded,
+                  _buildFormRow(
+                    icon: Icons.business,
+                    child: TextFormField(
+                      controller: _nameCtrl,
+                      decoration: _buildDialogFieldDecoration(
+                        label: 'Supplier Name *',
+                        placeholder: 'Enter supplier name',
+                      ),
+                      style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Please enter supplier name';
+                        }
+                        return null;
+                      },
                     ),
-                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Please enter supplier name';
-                      }
-                      return null;
-                    },
                   ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _emailCtrl,
-                    decoration: _inputDecoration(
-                      label: 'Contact Email',
-                      placeholder: 'e.g. contact@greenvalley.com',
-                      prefixIcon: Icons.email_rounded,
+                  _buildFormRow(
+                    icon: Icons.email,
+                    child: TextFormField(
+                      controller: _emailCtrl,
+                      decoration: _buildDialogFieldDecoration(
+                        label: 'Contact Email *',
+                        placeholder: 'Enter contact email',
+                      ),
+                      keyboardType: TextInputType.emailAddress,
+                      style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Please enter email address';
+                        }
+                        final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
+                        if (!regex.hasMatch(val.trim())) {
+                          return 'Please enter a valid email';
+                        }
+                        return null;
+                      },
                     ),
-                    keyboardType: TextInputType.emailAddress,
-                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Please enter email address';
-                      }
-                      final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
-                      if (!regex.hasMatch(val.trim())) {
-                        return 'Please enter a valid email';
-                      }
-                      return null;
-                    },
                   ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
-                    value: _selectedLocation,
-                    decoration: _inputDecoration(
-                      label: 'Location / State',
-                      placeholder: 'Select location state',
-                      prefixIcon: Icons.location_on_rounded,
+                  _buildFormRow(
+                    icon: Icons.location_on,
+                    child: DropdownButtonFormField<String>(
+                      value: _selectedLocation,
+                      decoration: _buildDialogFieldDecoration(
+                        label: 'Location / State *',
+                        placeholder: 'Select location state',
+                      ),
+                      dropdownColor: Colors.white,
+                      style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                      items: _malaysianStates.map((state) => DropdownMenuItem(
+                        value: state,
+                        child: Text(state),
+                      )).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() => _selectedLocation = val);
+                        }
+                      },
                     ),
-                    dropdownColor: Colors.white,
-                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
-                    items: _malaysianStates.map((state) => DropdownMenuItem(
-                      value: state,
-                      child: Text(state),
-                    )).toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => _selectedLocation = val);
-                      }
-                    },
                   ),
-                  const SizedBox(height: 16),
-                  SwitchListTile(
-                    title: const Text('Active Status', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.adminText)),
-                    subtitle: const Text('Allows staff to select this supplier', style: TextStyle(fontSize: 11, color: AppColors.adminTextMuted)),
-                    value: _isActive,
-                    activeColor: AppColors.forest,
-                    onChanged: (val) => setState(() => _isActive = val),
-                    contentPadding: EdgeInsets.zero,
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.adminBorder),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Active Status',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  color: AppColors.adminText,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Allows staff to select this supplier',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.adminTextMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch(
+                          value: _isActive,
+                          activeColor: AppColors.forest,
+                          onChanged: (val) => setState(() => _isActive = val),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(height: 12),
                 ],
               ),
             ),
@@ -276,25 +374,30 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(left: 12, right: 12, bottom: 12),
+            padding: const EdgeInsets.only(left: 24, right: 24, bottom: 20),
             child: Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
+                  child: OutlinedButton.icon(
                     onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, size: 18),
+                    label: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.adminTextMuted,
-                      side: const BorderSide(color: AppColors.adminBorder),
+                      foregroundColor: AppColors.forest,
+                      side: const BorderSide(color: AppColors.forest),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
-                    child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
-                  child: ElevatedButton(
+                  child: ElevatedButton.icon(
                     onPressed: _loading ? null : _submit,
+                    icon: _loading ? const SizedBox.shrink() : const Icon(Icons.save_rounded, size: 18),
+                    label: _loading
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : Text(_isEditing ? 'Save Supplier' : 'Create Supplier', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.forest,
                       foregroundColor: Colors.white,
@@ -302,9 +405,6 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       elevation: 0,
                     ),
-                    child: _loading
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : Text(_isEditing ? 'Save' : 'Create', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   ),
                 ),
               ],
