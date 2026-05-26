@@ -82,4 +82,12 @@ class SupplierRepository {
     }
     await _collection.doc(id).update(data);
   }
+
+  Future<void> delete(String id) async {
+    if (!_isFirebaseAvailable) {
+      _mockSuppliers.removeWhere((s) => s.id == id);
+      return;
+    }
+    await _collection.doc(id).delete();
+  }
 }

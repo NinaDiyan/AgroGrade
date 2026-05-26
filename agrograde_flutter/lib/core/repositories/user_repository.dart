@@ -66,4 +66,28 @@ class UserRepository {
         .snapshots()
         .map((s) => s.docs.map(UserModel.fromFirestore).toList());
   }
+
+  /// Admin: stream of ALL users (admin + staff).
+  Stream<List<UserModel>> watchAll() {
+    if (!_isFirebaseAvailable) return Stream.value(_mockUsers);
+    return _collection
+        .orderBy('name')
+        .snapshots()
+        .map((s) => s.docs.map(UserModel.fromFirestore).toList());
+  }
+
+  /// Admin: delete a user document from Firestore.
+  Future<void> delete(String uid) async {
+    if (!_isFirebaseAvailable) {
+      _mockUsers.removeWhere((u) => u.uid == uid);
+      return;
+    }
+    await _collection.doc(uid).delete();
+  }
+
+  /// Admin: update user fields.
+  Future<void> update(String uid, Map<String, dynamic> data) async {
+    if (!_isFirebaseAvailable) return;
+    await _collection.doc(uid).update(data);
+  }
 }

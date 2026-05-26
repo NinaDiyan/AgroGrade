@@ -10,7 +10,7 @@ class UserManagementScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final staffListAsync = ref.watch(staffListProvider);
+    final usersAsync = ref.watch(allUsersProvider);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -30,7 +30,7 @@ class UserManagementScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('User Permissions', style: AppTextStyles.headlineMedium.copyWith(color: AppColors.adminText)),
-                      Text('Manage inspector accounts', style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted)),
+                      Text('Manage all user accounts', style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted)),
                     ],
                   ),
                   SizedBox(
@@ -44,7 +44,7 @@ class UserManagementScreen extends ConsumerWidget {
                         minimumSize: Size.zero,
                       ),
                       icon: const Icon(Icons.person_add_rounded, size: 16),
-                      label: const Text('Add Staff'),
+                      label: const Text('Add User'),
                     ),
                   ),
                 ],
@@ -52,9 +52,9 @@ class UserManagementScreen extends ConsumerWidget {
             }
           ),
           const SizedBox(height: 20),
-          staffListAsync.when(
+          usersAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, stack) => Center(child: Text('Error loading staff accounts: $err')),
+            error: (err, stack) => Center(child: Text('Error loading accounts: $err')),
             data: (users) {
               if (users.isEmpty) return _EmptyState();
               return Column(children: users.map((u) => _UserCard(user: u)).toList());
@@ -70,12 +70,14 @@ class UserManagementScreen extends ConsumerWidget {
   }
 }
 
-class _UserCard extends StatelessWidget {
+// ── User Card ────────────────────────────────────────────────────────────────
+
+class _UserCard extends ConsumerWidget {
   final UserModel user;
   const _UserCard({required this.user});
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context, WidgetRef ref) => Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.adminBorder)),
@@ -83,8 +85,8 @@ class _UserCard extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 22,
-              backgroundColor: AppColors.forest,
-              child: Text(user.initials, style: AppTextStyles.titleMedium.copyWith(color: AppColors.mint)),
+              backgroundColor: user.role == UserRole.admin ? const Color(0xFF1D4ED8) : AppColors.forest,
+              child: Text(user.initials, style: AppTextStyles.titleMedium.copyWith(color: Colors.white)),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -93,11 +95,26 @@ class _UserCard extends StatelessWidget {
                 children: [
                   Text(user.name, style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminText)),
                   Text(user.email, style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted)),
-                  Text('Role: ${user.role.name.toUpperCase()}', style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextFaint, fontSize: 10)),
+                  const SizedBox(height: 2),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: user.role == UserRole.admin ? const Color(0xFFDBEAFE) : AppColors.mintLight,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      user.role.name.toUpperCase(),
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: user.role == UserRole.admin ? const Color(0xFF1D4ED8) : AppColors.forest,
+                        fontSize: 9,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
             Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -109,18 +126,149 @@ class _UserCard extends StatelessWidget {
                       style: AppTextStyles.labelSmall.copyWith(
                           color: user.isActive ? const Color(0xFF065F46) : const Color(0xFF991B1B))),
                 ),
-                const SizedBox(height: 6),
-                GestureDetector(
-                  onTap: () => AuthService.setStaffActive(user.uid, isActive: !user.isActive),
-                  child: Text(user.isActive ? 'Deactivate' : 'Activate',
-                      style: AppTextStyles.bodySmall.copyWith(color: AppColors.forest, fontWeight: FontWeight.w600)),
-                ),
               ],
             ),
+            const SizedBox(width: 8),
+            _UserActionMenu(user: user),
           ],
         ),
       );
 }
+
+// ── User Action Menu (Edit / Toggle Active / Delete) ─────────────────────────
+
+class _UserActionMenu extends ConsumerWidget {
+  final UserModel user;
+  const _UserActionMenu({required this.user});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => PopupMenuButton<String>(
+        icon: const Icon(Icons.more_vert_rounded, color: AppColors.adminTextMuted),
+        onSelected: (val) {
+          if (val == 'edit') {
+            showDialog(context: context, builder: (_) => _EditUserDialog(user: user));
+          } else if (val == 'toggle') {
+            AuthService.setStaffActive(user.uid, isActive: !user.isActive);
+          } else if (val == 'delete') {
+            _confirmDelete(context, ref);
+          }
+        },
+        itemBuilder: (_) => [
+          const PopupMenuItem(value: 'edit', child: Row(children: [Icon(Icons.edit_outlined, size: 16), SizedBox(width: 8), Text('Edit')])),
+          PopupMenuItem(value: 'toggle', child: Row(children: [Icon(user.isActive ? Icons.block_rounded : Icons.check_circle_outline, size: 16), const SizedBox(width: 8), Text(user.isActive ? 'Deactivate' : 'Activate')])),
+          const PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFDC2626)), SizedBox(width: 8), Text('Delete', style: TextStyle(color: Color(0xFFDC2626)))])),
+        ],
+      );
+
+  void _confirmDelete(BuildContext context, WidgetRef ref) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Delete User?'),
+        content: Text('Are you sure you want to delete "${user.name}"?\n\nNote: This removes the Firestore profile. The Firebase Auth account may still exist.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () {
+              ref.read(userRepoProvider).delete(user.uid);
+              Navigator.pop(context);
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Edit User Dialog ─────────────────────────────────────────────────────────
+
+class _EditUserDialog extends ConsumerStatefulWidget {
+  final UserModel user;
+  const _EditUserDialog({required this.user});
+
+  @override
+  ConsumerState<_EditUserDialog> createState() => _EditUserDialogState();
+}
+
+class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
+  late final TextEditingController _nameCtrl;
+  late UserRole _selectedRole;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.user.name);
+    _selectedRole = widget.user.role;
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text('Edit User', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
+        content: SizedBox(
+          width: 360,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Username'), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
+              const SizedBox(height: 12),
+              TextField(enabled: false, decoration: InputDecoration(labelText: 'Email', hintText: widget.user.email), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminTextMuted)),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<UserRole>(
+                value: _selectedRole,
+                decoration: const InputDecoration(labelText: 'Role'),
+                dropdownColor: Colors.white,
+                items: const [
+                  DropdownMenuItem(value: UserRole.admin, child: Text('Admin')),
+                  DropdownMenuItem(value: UserRole.staff, child: Text('Staff')),
+                ],
+                onChanged: (val) {
+                  if (val != null) setState(() => _selectedRole = val);
+                },
+                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: _loading ? null : _submit,
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.forest, foregroundColor: Colors.white, minimumSize: const Size(80, 38)),
+            child: _loading
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : const Text('Save'),
+          ),
+        ],
+      );
+
+  Future<void> _submit() async {
+    if (_nameCtrl.text.trim().isEmpty) return;
+    setState(() => _loading = true);
+    try {
+      final repo = ref.read(userRepoProvider);
+      await repo.update(widget.user.uid, {
+        'name': _nameCtrl.text.trim(),
+        'name_lowercase': _nameCtrl.text.trim().toLowerCase(),
+        'role': _selectedRole.name,
+      });
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error));
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+}
+
+// ── Add Staff Dialog ─────────────────────────────────────────────────────────
 
 class _AddStaffDialog extends StatefulWidget {
   const _AddStaffDialog();
@@ -151,7 +299,7 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
               _field('Password', _pass, obscure: true),
               const SizedBox(height: 12),
               DropdownButtonFormField<UserRole>(
-                initialValue: _selectedRole,
+                value: _selectedRole,
                 decoration: const InputDecoration(labelText: 'Role'),
                 dropdownColor: Colors.white,
                 items: const [
@@ -159,9 +307,7 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
                   DropdownMenuItem(value: UserRole.staff, child: Text('Staff')),
                 ],
                 onChanged: (val) {
-                  if (val != null) {
-                    setState(() => _selectedRole = val);
-                  }
+                  if (val != null) setState(() => _selectedRole = val);
                 },
                 style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
               ),
@@ -188,6 +334,10 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
       );
 
   Future<void> _submit() async {
+    if (_name.text.trim().isEmpty || _email.text.trim().isEmpty || _pass.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('All fields are required')));
+      return;
+    }
     setState(() => _loading = true);
     try {
       await AuthService.createStaffAccount(
@@ -202,9 +352,11 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error));
       }
     }
-    setState(() => _loading = false);
+    if (mounted) setState(() => _loading = false);
   }
 }
+
+// ── Empty State ──────────────────────────────────────────────────────────────
 
 class _EmptyState extends StatelessWidget {
   @override
@@ -212,11 +364,11 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           children: [
             const SizedBox(height: 48),
-            Icon(Icons.group_outlined, size: 64, color: AppColors.adminTextFaint.withOpacity(0.5)),
+            Icon(Icons.group_outlined, size: 64, color: AppColors.adminTextFaint.withValues(alpha: 0.5)),
             const SizedBox(height: 16),
-            Text('No staff accounts yet', style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminTextMuted)),
+            Text('No user accounts yet', style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminTextMuted)),
             const SizedBox(height: 8),
-            Text('Click "Add Staff" to create the first inspector account.', style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextFaint), textAlign: TextAlign.center),
+            Text('Click "Add User" to create the first account.', style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextFaint), textAlign: TextAlign.center),
           ],
         ),
       );

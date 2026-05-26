@@ -17,3 +17,10 @@ final staffListProvider = StreamProvider<List<UserModel>>((ref) {
   final repo = ref.read(userRepoProvider);
   return repo.watchStaff();
 });
+
+// ── Admin: ALL users stream (admin + staff) ──────────────────────────────
+
+final allUsersProvider = StreamProvider<List<UserModel>>((ref) {
+  final repo = ref.read(userRepoProvider);
+  return repo.watchAll();
+});
