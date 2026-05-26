@@ -79,6 +79,7 @@ class _AdminSidebar extends StatelessWidget {
     _NavEntry('Inventory Matrix',    Icons.inventory_2_rounded,      AppRoutes.adminInventory),
     _NavEntry('User Permissions',    Icons.manage_accounts_rounded,  AppRoutes.adminUsers),
     _NavEntry('System Settings',     Icons.settings_rounded,         AppRoutes.adminSettings),
+    _NavEntry('Diagnostics',         Icons.analytics_rounded,        AppRoutes.adminDiagnostics),
   ];
 
   @override
