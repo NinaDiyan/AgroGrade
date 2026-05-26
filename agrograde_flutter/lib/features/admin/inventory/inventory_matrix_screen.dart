@@ -301,6 +301,8 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
                           contactEmail: '',
                           location: '',
                           isActive: false,
+                          goodRate: 0.0,
+                          totalInspections: 0,
                         ));
                       }
                     }
@@ -569,6 +571,8 @@ class _InlineSupplierFormDialogState extends ConsumerState<_InlineSupplierFormDi
         contactEmail: newSup.contactEmail,
         location: newSup.location,
         isActive: newSup.isActive,
+        goodRate: newSup.goodRate,
+        totalInspections: newSup.totalInspections,
       );
       widget.onCreated(finalSupplier);
       if (mounted) Navigator.pop(context);
