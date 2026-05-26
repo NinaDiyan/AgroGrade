@@ -256,7 +256,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
       imageUrl: finalImageUrl,
     );
 
-    await ref.read(inspectionRepositoryProvider).addInspection(inspection);
+    await ref.read(inspectionRepoProvider).addInspection(inspection);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

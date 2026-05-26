@@ -9,6 +9,8 @@ class AiService {
   static Interpreter? _interpreter;
   static bool _isInitialised = false;
 
+  static bool get isInitialized => _isInitialised;
+
   // ── Label map (Kaggle dataset labels) ─────────────────────────────────────
   static const List<String> _labels = [
     'fresh_apple',   'fresh_banana',   'fresh_bitter_gourd',

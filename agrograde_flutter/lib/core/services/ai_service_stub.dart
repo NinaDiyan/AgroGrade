@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'ai_service_base.dart';
 
 class AiService {
+  static bool get isInitialized => true;
+
   static Future<void> init() async {
     // No-op on Web / Platforms without FFI support.
   }
