@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/inventory_model.dart';
+import '../../../shared/models/supplier_model.dart';
 import '../../../core/providers/inventory_providers.dart';
+import '../../../core/providers/supplier_providers.dart';
 import '../../../core/providers/settings_providers.dart';
 
 // Predefined Warehouses/Facilities for location data integrity
@@ -13,6 +15,13 @@ const List<String> _warehouseLocations = [
   'Cold Store 1',
   'Cold Store 2',
   'Outdoor Bay',
+];
+
+// Predefined Malaysian States for inline supplier location selection
+const List<String> _malaysianStates = [
+  'Johor', 'Kedah', 'Kelantan', 'Melaka', 'Negeri Sembilan',
+  'Pahang', 'Penang', 'Perak', 'Perlis', 'Sabah', 'Sarawak',
+  'Selangor', 'Terengganu', 'Kuala Lumpur', 'Putrajaya', 'Labuan',
 ];
 
 class InventoryMatrixScreen extends ConsumerWidget {
@@ -155,6 +164,28 @@ class InventoryMatrixScreen extends ConsumerWidget {
   }
 }
 
+// ── Shared decoration builder for forms ──────────────────────────────────────
+
+InputDecoration _buildDecoration({
+  required String label,
+  required String placeholder,
+  required IconData prefixIcon,
+}) {
+  return InputDecoration(
+    labelText: label,
+    hintText: placeholder,
+    prefixIcon: Icon(prefixIcon, color: AppColors.forest, size: 20),
+    labelStyle: const TextStyle(color: AppColors.adminTextMuted),
+    hintStyle: const TextStyle(color: AppColors.adminTextFaint),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.adminBorder)),
+    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.adminBorder)),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.forest, width: 2)),
+    errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.error)),
+    focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.error, width: 2)),
+  );
+}
+
 // ── Inventory Form Dialog ────────────────────────────────────────────────────
 
 class _InventoryFormDialog extends ConsumerStatefulWidget {
@@ -170,6 +201,8 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
   late final TextEditingController _fruitCtrl;
   late final TextEditingController _qtyCtrl;
   String? _selectedLocation;
+  String? _selectedSupplierId;
+  String? _selectedSupplierName;
   bool _loading = false;
 
   bool get _isEditing => widget.existing != null;
@@ -180,13 +213,17 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
     _fruitCtrl = TextEditingController(text: widget.existing?.fruit ?? '');
     _qtyCtrl = TextEditingController(text: widget.existing?.qty.toString() ?? '0');
 
-    // Validate if existing location matches predefined states
+    // Default Storage Location
     final existingLoc = widget.existing?.location;
     if (existingLoc != null && _warehouseLocations.contains(existingLoc)) {
       _selectedLocation = existingLoc;
     } else {
       _selectedLocation = _warehouseLocations.first;
     }
+
+    // Default Supplier
+    _selectedSupplierId = widget.existing?.supplierId;
+    _selectedSupplierName = widget.existing?.supplierName;
   }
 
   @override
@@ -196,131 +233,181 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
     super.dispose();
   }
 
-  InputDecoration _inputDecoration({
-    required String label,
-    required String placeholder,
-    required IconData prefixIcon,
-  }) {
-    return InputDecoration(
-      labelText: label,
-      hintText: placeholder,
-      prefixIcon: Icon(prefixIcon, color: AppColors.forest, size: 20),
-      labelStyle: const TextStyle(color: AppColors.adminTextMuted),
-      hintStyle: const TextStyle(color: AppColors.adminTextFaint),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.adminBorder),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.adminBorder),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.forest, width: 2),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.error, width: 1),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.error, width: 2),
-      ),
-    );
-  }
-
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(_isEditing ? 'Edit Inventory Item' : 'Add Inventory Item', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
-        content: SizedBox(
-          width: 400,
-          child: Form(
-            key: _formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _fruitCtrl,
-                    decoration: _inputDecoration(
-                      label: 'Fruit Name',
-                      placeholder: 'e.g. Mango (Alphonso)',
-                      prefixIcon: Icons.restaurant_menu_rounded,
-                    ),
-                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Please enter fruit name';
-                      }
-                      return null;
-                    },
+  Widget build(BuildContext context) {
+    final suppliersAsync = ref.watch(suppliersProvider);
+
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Text(_isEditing ? 'Edit Inventory Item' : 'Add Inventory Item', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
+      content: SizedBox(
+        width: 420,
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _fruitCtrl,
+                  decoration: _buildDecoration(
+                    label: 'Fruit Name',
+                    placeholder: 'e.g. Mango (Alphonso)',
+                    prefixIcon: Icons.restaurant_menu_rounded,
                   ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
-                    value: _selectedLocation,
-                    decoration: _inputDecoration(
-                      label: 'Storage Location',
-                      placeholder: 'Select facility location',
-                      prefixIcon: Icons.warehouse_rounded,
-                    ),
-                    dropdownColor: Colors.white,
-                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
-                    items: _warehouseLocations.map((loc) => DropdownMenuItem(
-                      value: loc,
-                      child: Text(loc),
-                    )).toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => _selectedLocation = val);
-                      }
-                    },
+                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) return 'Please enter fruit name';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  value: _selectedLocation,
+                  decoration: _buildDecoration(
+                    label: 'Storage Location',
+                    placeholder: 'Select facility location',
+                    prefixIcon: Icons.warehouse_rounded,
                   ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _qtyCtrl,
-                    decoration: _inputDecoration(
-                      label: 'Quantity (Units)',
-                      placeholder: 'e.g. 500',
-                      prefixIcon: Icons.production_quantity_limits_rounded,
-                    ),
-                    keyboardType: TextInputType.number,
-                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Please enter quantity';
+                  dropdownColor: Colors.white,
+                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                  items: _warehouseLocations.map((loc) => DropdownMenuItem(
+                    value: loc,
+                    child: Text(loc),
+                  )).toList(),
+                  onChanged: (val) {
+                    if (val != null) {
+                      setState(() => _selectedLocation = val);
+                    }
+                  },
+                ),
+                const SizedBox(height: 16),
+                
+                // ── Supplier dropdown and inline addition button ─────────────
+                suppliersAsync.when(
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (err, stack) => Text('Error loading suppliers: $err'),
+                  data: (suppliersList) {
+                    final activeSuppliers = suppliersList.where((s) => s.isActive).toList();
+                    
+                    // Fallback check: if selected supplier is not empty but not in active list (e.g. deactivated), add it temporarily so dropdown doesn't crash
+                    if (_selectedSupplierId != null && _selectedSupplierId!.isNotEmpty) {
+                      final exists = activeSuppliers.any((s) => s.id == _selectedSupplierId);
+                      if (!exists) {
+                        activeSuppliers.add(SupplierModel(
+                          id: _selectedSupplierId!,
+                          name: _selectedSupplierName ?? 'Unknown Supplier',
+                          contactEmail: '',
+                          location: '',
+                          isActive: false,
+                        ));
                       }
-                      final parsed = int.tryParse(val.trim());
-                      if (parsed == null || parsed < 0) {
-                        return 'Quantity must be positive integer';
-                      }
-                      return null;
-                    },
+                    }
+
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            value: (_selectedSupplierId != null && _selectedSupplierId!.isNotEmpty) ? _selectedSupplierId : null,
+                            decoration: _buildDecoration(
+                              label: 'Supplier',
+                              placeholder: 'Choose supplier',
+                              prefixIcon: Icons.local_shipping_rounded,
+                            ),
+                            dropdownColor: Colors.white,
+                            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                            items: [
+                              const DropdownMenuItem<String>(
+                                value: null,
+                                child: Text('No Supplier / General Batch'),
+                              ),
+                              ...activeSuppliers.map((s) => DropdownMenuItem(
+                                value: s.id,
+                                child: Text(s.name),
+                              )),
+                            ],
+                            onChanged: (val) {
+                              setState(() {
+                                _selectedSupplierId = val;
+                                if (val == null) {
+                                  _selectedSupplierName = '';
+                                } else {
+                                  _selectedSupplierName = activeSuppliers.firstWhere((s) => s.id == val).name;
+                                }
+                              });
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: IconButton(
+                            onPressed: () => _showInlineSupplierDialog(context),
+                            icon: const Icon(Icons.add_circle_outline_rounded, color: AppColors.forest, size: 32),
+                            tooltip: 'Add New Supplier',
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _qtyCtrl,
+                  decoration: _buildDecoration(
+                    label: 'Quantity (Units)',
+                    placeholder: 'e.g. 500',
+                    prefixIcon: Icons.production_quantity_limits_rounded,
                   ),
-                ],
-              ),
+                  keyboardType: TextInputType.number,
+                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) return 'Please enter quantity';
+                    final parsed = int.tryParse(val.trim());
+                    if (parsed == null || parsed < 0) return 'Quantity must be positive integer';
+                    return null;
+                  },
+                ),
+              ],
             ),
           ),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: _loading ? null : _submit,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.forest,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              minimumSize: const Size(90, 40),
-            ),
-            child: _loading
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : Text(_isEditing ? 'Save' : 'Create'),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        ElevatedButton(
+          onPressed: _loading ? null : _submit,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.forest,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            minimumSize: const Size(90, 40),
           ),
-        ],
-      );
+          child: _loading
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : Text(_isEditing ? 'Save' : 'Create'),
+        ),
+      ],
+    );
+  }
+
+  // Nested dialog to register a new supplier on-the-fly
+  void _showInlineSupplierDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => _InlineSupplierFormDialog(
+        onCreated: (newSupplier) {
+          setState(() {
+            _selectedSupplierId = newSupplier.id;
+            _selectedSupplierName = newSupplier.name;
+          });
+        },
+      ),
+    );
+  }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
@@ -332,6 +419,8 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
         'fruit': _fruitCtrl.text.trim(),
         'location': _selectedLocation ?? 'Warehouse A',
         'qty': int.parse(_qtyCtrl.text.trim()),
+        'supplierId': _selectedSupplierId ?? '',
+        'supplierName': _selectedSupplierName ?? '',
       };
       if (_isEditing) {
         await repo.update(widget.existing!.id, data);
@@ -341,8 +430,147 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
           fruit: data['fruit'] as String,
           location: data['location'] as String,
           qty: data['qty'] as int,
+          supplierId: data['supplierId'] as String,
+          supplierName: data['supplierName'] as String,
         ));
       }
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error));
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+}
+
+// ── Inline Supplier Form Dialog ──────────────────────────────────────────────
+
+class _InlineSupplierFormDialog extends ConsumerStatefulWidget {
+  final ValueChanged<SupplierModel> onCreated;
+  const _InlineSupplierFormDialog({required this.onCreated});
+
+  @override
+  ConsumerState<_InlineSupplierFormDialog> createState() => _InlineSupplierFormDialogState();
+}
+
+class _InlineSupplierFormDialogState extends ConsumerState<_InlineSupplierFormDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  String _selectedLoc = _malaysianStates.first;
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.local_shipping_rounded, color: AppColors.forest),
+            SizedBox(width: 8),
+            Text('Quick Register Supplier'),
+          ],
+        ),
+        content: SizedBox(
+          width: 360,
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _nameCtrl,
+                  decoration: _buildDecoration(
+                    label: 'Supplier Name',
+                    placeholder: 'e.g. GreenValley Farms',
+                    prefixIcon: Icons.business_rounded,
+                  ),
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) return 'Required';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _emailCtrl,
+                  decoration: _buildDecoration(
+                    label: 'Contact Email',
+                    placeholder: 'e.g. contact@greenvalley.com',
+                    prefixIcon: Icons.email_rounded,
+                  ),
+                  keyboardType: TextInputType.emailAddress,
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) return 'Required';
+                    final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
+                    if (!regex.hasMatch(val.trim())) return 'Invalid email';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  value: _selectedLoc,
+                  decoration: _buildDecoration(
+                    label: 'Location / State',
+                    placeholder: 'Select state',
+                    prefixIcon: Icons.location_on_rounded,
+                  ),
+                  dropdownColor: Colors.white,
+                  items: _malaysianStates.map((s) => DropdownMenuItem(
+                    value: s,
+                    child: Text(s),
+                  )).toList(),
+                  onChanged: (val) {
+                    if (val != null) setState(() => _selectedLoc = val);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: _loading ? null : _submit,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.forest,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: _loading
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : const Text('Create'),
+          ),
+        ],
+      );
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _loading = true);
+    try {
+      final newSup = SupplierModel(
+        id: '',
+        name: _nameCtrl.text.trim(),
+        contactEmail: _emailCtrl.text.trim(),
+        location: _selectedLoc,
+        isActive: true,
+        goodRate: 0,
+        totalInspections: 0,
+      );
+      final docRef = await ref.read(supplierRepoProvider).add(newSup);
+      final finalSupplier = SupplierModel(
+        id: docRef.id,
+        name: newSup.name,
+        contactEmail: newSup.contactEmail,
+        location: newSup.location,
+        isActive: newSup.isActive,
+      );
+      widget.onCreated(finalSupplier);
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error));
@@ -366,6 +594,7 @@ class _TableHeader extends StatelessWidget {
           children: [
             SizedBox(width: 40, child: Text('No.', style: AppTextStyles.labelSmall.copyWith(color: AppColors.adminTextMuted, letterSpacing: 0.8))),
             Expanded(child: Text('Fruit', style: AppTextStyles.labelSmall.copyWith(color: AppColors.adminTextMuted, letterSpacing: 0.8))),
+            Expanded(child: Text('Supplier', style: AppTextStyles.labelSmall.copyWith(color: AppColors.adminTextMuted, letterSpacing: 0.8))),
             SizedBox(width: 120, child: Text('Location', style: AppTextStyles.labelSmall.copyWith(color: AppColors.adminTextMuted, letterSpacing: 0.8))),
             SizedBox(width: 80, child: Text('Qty', style: AppTextStyles.labelSmall.copyWith(color: AppColors.adminTextMuted, letterSpacing: 0.8), textAlign: TextAlign.right)),
             SizedBox(width: 90, child: Text('Status', style: AppTextStyles.labelSmall.copyWith(color: AppColors.adminTextMuted, letterSpacing: 0.8), textAlign: TextAlign.center)),
@@ -421,6 +650,16 @@ class _InventoryRow extends ConsumerWidget {
             ),
           ),
           Expanded(child: Text(item.fruit, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText))),
+          Expanded(
+            child: Text(
+              item.supplierName.isNotEmpty ? item.supplierName : 'General / No Supplier',
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: item.supplierName.isNotEmpty ? AppColors.adminText : AppColors.adminTextFaint,
+                fontStyle: item.supplierName.isNotEmpty ? FontStyle.normal : FontStyle.italic,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
           SizedBox(width: 120, child: Text(item.location, style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted))),
           SizedBox(width: 80, child: Text('${item.qty}', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText, fontWeight: FontWeight.w600), textAlign: TextAlign.right)),
           SizedBox(
@@ -494,6 +733,14 @@ class _InventoryCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(item.fruit, style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminText)),
+                const SizedBox(height: 4),
+                Text(
+                  item.supplierName.isNotEmpty ? item.supplierName : 'General / No Supplier',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: item.supplierName.isNotEmpty ? AppColors.adminText : AppColors.adminTextFaint,
+                    fontStyle: item.supplierName.isNotEmpty ? FontStyle.normal : FontStyle.italic,
+                  ),
+                ),
                 const SizedBox(height: 6),
                 Row(children: [
                   const Icon(Icons.location_on_outlined, size: 14, color: AppColors.adminTextMuted),

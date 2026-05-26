@@ -5,12 +5,16 @@ class InventoryModel {
   final String fruit;
   final String location;
   final int qty;
+  final String supplierId;
+  final String supplierName;
 
   const InventoryModel({
     required this.id,
     required this.fruit,
     required this.location,
     required this.qty,
+    this.supplierId = '',
+    this.supplierName = '',
   });
 
   /// Status is auto-determined based on qty vs thresholds:
@@ -30,6 +34,8 @@ class InventoryModel {
       fruit: d['fruit'] ?? '',
       location: d['location'] ?? '',
       qty: (d['qty'] ?? 0) as int,
+      supplierId: d['supplierId'] ?? '',
+      supplierName: d['supplierName'] ?? '',
     );
   }
 
@@ -37,5 +43,7 @@ class InventoryModel {
         'fruit': fruit,
         'location': location,
         'qty': qty,
+        'supplierId': supplierId,
+        'supplierName': supplierName,
       };
 }
