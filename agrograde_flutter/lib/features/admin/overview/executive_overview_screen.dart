@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/inspection_model.dart';
 import '../../../core/providers/inspection_providers.dart';
@@ -498,7 +499,14 @@ class _RecentInspectionsTable extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               TextButton(
-                onPressed: () {},
+                onPressed: () {
+                  inspectionsAsync.whenData((items) {
+                    showDialog(
+                      context: context,
+                      builder: (context) => _AllInspectionsDialog(inspections: items),
+                    );
+                  });
+                },
                 child: Text(
                   'View All →',
                   style: AppTextStyles.bodySmall.copyWith(
@@ -531,6 +539,13 @@ class _TableRow extends StatelessWidget {
   final InspectionModel inspection;
   const _TableRow({required this.inspection});
 
+  void _showAuditDetail(BuildContext context, InspectionModel inspection) {
+    showDialog(
+      context: context,
+      builder: (context) => _InspectionDetailDialog(inspection: inspection),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ok = inspection.isGood;
@@ -540,9 +555,10 @@ class _TableRow extends StatelessWidget {
 
     final isCompact = MediaQuery.of(context).size.width < 600;
 
+    Widget content;
     if (isCompact) {
-      return Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+      content = Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         decoration: const BoxDecoration(
             border: Border(bottom: BorderSide(color: Color(0xFFF9FAFB)))),
         child: Row(
@@ -615,62 +631,346 @@ class _TableRow extends StatelessWidget {
           ],
         ),
       );
+    } else {
+      content = Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+        decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: Color(0xFFF9FAFB)))),
+        child: Row(
+          children: [
+            Text(shortId,
+                style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.adminTextFaint,
+                    fontFamily: 'monospace')),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: Text(
+                inspection.fruit,
+                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 3,
+              child: Text(
+                inspection.supplierName,
+                style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                  color: AppColors.adminBg,
+                  borderRadius: BorderRadius.circular(6)),
+              child: Center(
+                  child: Text(inspection.gradeLabel,
+                      style: AppTextStyles.labelSmall
+                          .copyWith(color: AppColors.adminText))),
+            ),
+            const SizedBox(width: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: ok ? const Color(0xFFDBEAFE) : const Color(0xFFFEE2E2),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(inspection.statusLabel,
+                  style: AppTextStyles.labelSmall.copyWith(
+                      color: ok ? const Color(0xFF1E40AF) : const Color(0xFF991B1B))),
+            ),
+          ],
+        ),
+      );
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Color(0xFFF9FAFB)))),
-      child: Row(
-        children: [
-          Text(shortId,
-              style: const TextStyle(
-                  fontSize: 11,
-                  color: AppColors.adminTextFaint,
-                  fontFamily: 'monospace')),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 2,
-            child: Text(
-              inspection.fruit,
-              style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
-              overflow: TextOverflow.ellipsis,
+    return InkWell(
+      onTap: () => _showAuditDetail(context, inspection),
+      borderRadius: BorderRadius.circular(8),
+      hoverColor: AppColors.adminBg,
+      child: content,
+    );
+  }
+}
+
+class _AllInspectionsDialog extends StatelessWidget {
+  final List<InspectionModel> inspections;
+  const _AllInspectionsDialog({required this.inspections});
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        width: 600,
+        height: 600,
+        color: Colors.white,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+              color: AppColors.adminBg,
+              child: Row(
+                children: [
+                  const Icon(Icons.history_outlined, color: AppColors.forest, size: 24),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'All Historical Inspections',
+                          style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText),
+                        ),
+                        Text(
+                          'Total of ${inspections.length} audit records found',
+                          style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 22, color: AppColors.adminTextMuted),
+                    onPressed: () => Navigator.pop(context),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 3,
-            child: Text(
-              inspection.supplierName,
-              style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted),
-              overflow: TextOverflow.ellipsis,
+            Expanded(
+              child: inspections.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.search_off_outlined, size: 48, color: AppColors.adminTextFaint.withValues(alpha: 0.5)),
+                          const SizedBox(height: 12),
+                          Text('No inspection records found', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminTextMuted)),
+                        ],
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      itemCount: inspections.length,
+                      itemBuilder: (context, index) {
+                        final item = inspections[index];
+                        return _TableRow(inspection: item);
+                      },
+                    ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-                color: AppColors.adminBg,
-                borderRadius: BorderRadius.circular(6)),
-            child: Center(
-                child: Text(inspection.gradeLabel,
-                    style: AppTextStyles.labelSmall
-                        .copyWith(color: AppColors.adminText))),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: ok ? const Color(0xFFDBEAFE) : const Color(0xFFFEE2E2),
-              borderRadius: BorderRadius.circular(20),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: const BoxDecoration(
+                color: Color(0xFFFAFAFA),
+                border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text('Close', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.forest, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
             ),
-            child: Text(inspection.statusLabel,
-                style: AppTextStyles.labelSmall.copyWith(
-                    color: ok ? const Color(0xFF1E40AF) : const Color(0xFF991B1B))),
-          ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _InspectionDetailDialog extends StatelessWidget {
+  final InspectionModel inspection;
+  const _InspectionDetailDialog({required this.inspection});
+
+  @override
+  Widget build(BuildContext context) {
+    final ok = inspection.isGood;
+    final timestampStr = DateFormat('MMM d, yyyy · h:mm a').format(inspection.timestamp);
+    final confidencePct = (inspection.aiConfidence * 100).toStringAsFixed(1);
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        width: 440,
+        color: Colors.white,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                color: AppColors.adminBg,
+                child: Row(
+                  children: [
+                    const Icon(Icons.analytics_outlined, color: AppColors.forest, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Inspection Audit Detail',
+                        style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminText),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 20, color: AppColors.adminTextMuted),
+                      onPressed: () => Navigator.pop(context),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    ),
+                  ],
+                ),
+              ),
+              if (inspection.imageUrl != null && inspection.imageUrl!.isNotEmpty)
+                Image.network(
+                  inspection.imageUrl!,
+                  height: 220,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => _imagePlaceholder(),
+                )
+              else
+                _imagePlaceholder(),
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    _detailRow('Document ID', inspection.id, isCode: true),
+                    const Divider(height: 20),
+                    _detailRow('Inspector', '${inspection.staffName} (${inspection.staffId.substring(0, inspection.staffId.length > 6 ? 6 : inspection.staffId.length).toUpperCase()})'),
+                    const Divider(height: 20),
+                    _detailRow('Supplier', inspection.supplierName),
+                    const Divider(height: 20),
+                    _detailRow('Produce Type', inspection.fruit),
+                    const Divider(height: 20),
+                    _detailRow(
+                      'Quality Status',
+                      inspection.statusLabel,
+                      badgeColor: ok ? const Color(0xFFDBEAFE) : const Color(0xFFFEE2E2),
+                      badgeTextColor: ok ? const Color(0xFF1E40AF) : const Color(0xFF991B1B),
+                    ),
+                    const Divider(height: 20),
+                    _detailRow(
+                      'Assigned Grade',
+                      inspection.gradeLabel,
+                      badgeColor: AppColors.adminBg,
+                      badgeTextColor: AppColors.adminText,
+                    ),
+                    const Divider(height: 20),
+                    _detailRow(
+                      'AI Confidence',
+                      '$confidencePct%',
+                      widget: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('$confidencePct%', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText, fontWeight: FontWeight.bold)),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: 60,
+                            height: 6,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(3),
+                              child: LinearProgressIndicator(
+                                value: inspection.aiConfidence,
+                                backgroundColor: const Color(0xFFE5E7EB),
+                                color: inspection.aiConfidence > 0.85 ? Colors.green : Colors.orange,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 20),
+                    _detailRow('Timestamp', timestampStr),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.forest,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 44),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: const Text('Close Audit View'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _imagePlaceholder() => Container(
+        height: 180,
+        color: const Color(0xFFF3F4F6),
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.image_not_supported_outlined, size: 36, color: AppColors.adminTextFaint.withValues(alpha: 0.5)),
+              const SizedBox(height: 8),
+              Text(
+                'No Image Capture Available',
+                style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextFaint),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _detailRow(String label, String value, {
+    Color? badgeColor,
+    Color? badgeTextColor,
+    bool isCode = false,
+    Widget? widget,
+  }) {
+    Widget valueWidget;
+    if (widget != null) {
+      valueWidget = widget;
+    } else if (badgeColor != null) {
+      valueWidget = Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: badgeColor,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          value,
+          style: AppTextStyles.labelSmall.copyWith(color: badgeTextColor, fontWeight: FontWeight.bold),
+        ),
+      );
+    } else {
+      valueWidget = Text(
+        value,
+        style: isCode
+            ? const TextStyle(fontFamily: 'monospace', fontSize: 11, color: AppColors.adminTextMuted)
+            : AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText, fontWeight: FontWeight.w500),
+      );
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminTextMuted)),
+        const SizedBox(width: 12),
+        Flexible(child: valueWidget),
+      ],
     );
   }
 }
