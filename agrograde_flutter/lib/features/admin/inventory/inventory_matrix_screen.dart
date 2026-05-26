@@ -99,14 +99,14 @@ class InventoryMatrixScreen extends ConsumerWidget {
                 );
               }
               if (isCompact) {
-                return Column(children: items.map((item) => _InventoryCard(item: item)).toList());
+                return Column(children: items.asMap().entries.map((e) => _InventoryCard(item: e.value, index: e.key)).toList());
               }
               return Container(
                 decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.adminBorder)),
                 child: Column(
                   children: [
                     _TableHeader(),
-                    ...items.asMap().entries.map((e) => _InventoryRow(item: e.value, isEven: e.key.isEven)),
+                    ...items.asMap().entries.map((e) => _InventoryRow(item: e.value, isEven: e.key.isEven, index: e.key)),
                   ],
                 ),
               );
@@ -149,11 +149,20 @@ class _InventoryFormDialog extends ConsumerStatefulWidget {
 
 class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
   late final TextEditingController _fruitCtrl;
-  late final TextEditingController _locationCtrl;
   late final TextEditingController _qtyCtrl;
   late final TextEditingController _lowCtrl;
   late final TextEditingController _criticalCtrl;
+  String _selectedLocation = 'Warehouse A';
   bool _loading = false;
+
+  final List<String> _locations = [
+    'Warehouse A',
+    'Warehouse B',
+    'Warehouse C',
+    'Cold Store 1',
+    'Cold Store 2',
+    'Outdoor Bay',
+  ];
 
   bool get _isEditing => widget.existing != null;
 
@@ -161,20 +170,30 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
   void initState() {
     super.initState();
     _fruitCtrl = TextEditingController(text: widget.existing?.fruit ?? '');
-    _locationCtrl = TextEditingController(text: widget.existing?.location ?? '');
     _qtyCtrl = TextEditingController(text: widget.existing?.qty.toString() ?? '0');
     _lowCtrl = TextEditingController(text: (widget.existing?.lowThreshold ?? 300).toString());
     _criticalCtrl = TextEditingController(text: (widget.existing?.criticalThreshold ?? 100).toString());
+    
+    if (widget.existing != null && _locations.contains(widget.existing!.location)) {
+      _selectedLocation = widget.existing!.location;
+    }
   }
 
   @override
   void dispose() {
     _fruitCtrl.dispose();
-    _locationCtrl.dispose();
     _qtyCtrl.dispose();
     _lowCtrl.dispose();
     _criticalCtrl.dispose();
     super.dispose();
+  }
+
+  InputDecoration _inputDecor(String label) {
+    return InputDecoration(
+      labelText: label,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    );
   }
 
   @override
@@ -185,17 +204,26 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: _fruitCtrl, decoration: const InputDecoration(labelText: 'Fruit Name'), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
-              const SizedBox(height: 12),
-              TextField(controller: _locationCtrl, decoration: const InputDecoration(labelText: 'Location / Warehouse'), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
-              const SizedBox(height: 12),
-              TextField(controller: _qtyCtrl, decoration: const InputDecoration(labelText: 'Quantity'), keyboardType: TextInputType.number, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
-              const SizedBox(height: 12),
+              TextField(controller: _fruitCtrl, decoration: _inputDecor('Fruit Name (e.g., Apple Fuji)'), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                value: _selectedLocation,
+                decoration: _inputDecor('Location / Warehouse'),
+                dropdownColor: Colors.white,
+                items: _locations.map((loc) => DropdownMenuItem(value: loc, child: Text(loc))).toList(),
+                onChanged: (val) {
+                  if (val != null) setState(() => _selectedLocation = val);
+                },
+                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+              ),
+              const SizedBox(height: 16),
+              TextField(controller: _qtyCtrl, decoration: _inputDecor('Quantity'), keyboardType: TextInputType.number, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
+              const SizedBox(height: 16),
               Row(
                 children: [
-                  Expanded(child: TextField(controller: _lowCtrl, decoration: const InputDecoration(labelText: 'Low Threshold'), keyboardType: TextInputType.number, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText))),
+                  Expanded(child: TextField(controller: _lowCtrl, decoration: _inputDecor('Low Threshold'), keyboardType: TextInputType.number, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText))),
                   const SizedBox(width: 12),
-                  Expanded(child: TextField(controller: _criticalCtrl, decoration: const InputDecoration(labelText: 'Critical Threshold'), keyboardType: TextInputType.number, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText))),
+                  Expanded(child: TextField(controller: _criticalCtrl, decoration: _inputDecor('Critical Threshold'), keyboardType: TextInputType.number, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText))),
                 ],
               ),
             ],
@@ -223,7 +251,7 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
       final repo = ref.read(inventoryRepoProvider);
       final data = {
         'fruit': _fruitCtrl.text.trim(),
-        'location': _locationCtrl.text.trim(),
+        'location': _selectedLocation,
         'qty': int.tryParse(_qtyCtrl.text.trim()) ?? 0,
         'lowThreshold': int.tryParse(_lowCtrl.text.trim()) ?? 300,
         'criticalThreshold': int.tryParse(_criticalCtrl.text.trim()) ?? 100,
@@ -261,6 +289,7 @@ class _TableHeader extends StatelessWidget {
         ),
         child: Row(
           children: [
+            SizedBox(width: 32, child: Text('#', style: AppTextStyles.labelSmall.copyWith(color: AppColors.adminTextMuted, letterSpacing: 0.8))),
             Expanded(child: Text('Fruit', style: AppTextStyles.labelSmall.copyWith(color: AppColors.adminTextMuted, letterSpacing: 0.8))),
             SizedBox(width: 120, child: Text('Location', style: AppTextStyles.labelSmall.copyWith(color: AppColors.adminTextMuted, letterSpacing: 0.8))),
             SizedBox(width: 80, child: Text('Qty', style: AppTextStyles.labelSmall.copyWith(color: AppColors.adminTextMuted, letterSpacing: 0.8), textAlign: TextAlign.right)),
@@ -276,7 +305,8 @@ class _TableHeader extends StatelessWidget {
 class _InventoryRow extends ConsumerWidget {
   final InventoryModel item;
   final bool isEven;
-  const _InventoryRow({required this.item, required this.isEven});
+  final int index;
+  const _InventoryRow({required this.item, required this.isEven, required this.index});
 
   Color get _statusColor {
     switch (item.status) {
@@ -302,6 +332,7 @@ class _InventoryRow extends ConsumerWidget {
         ),
         child: Row(
           children: [
+            SizedBox(width: 32, child: Text('${index + 1}.', style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted))),
             Expanded(child: Text(item.fruit, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText))),
             SizedBox(width: 120, child: Text(item.location, style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted))),
             SizedBox(width: 80, child: Text('${item.qty}', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText, fontWeight: FontWeight.w600), textAlign: TextAlign.right)),
@@ -328,7 +359,8 @@ class _InventoryRow extends ConsumerWidget {
 
 class _InventoryCard extends ConsumerWidget {
   final InventoryModel item;
-  const _InventoryCard({required this.item});
+  final int index;
+  const _InventoryCard({required this.item, required this.index});
 
   Color get _statusColor {
     switch (item.status) {
@@ -356,7 +388,12 @@ class _InventoryCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(item.fruit, style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminText)),
+                  Row(
+                    children: [
+                      Text('${index + 1}. ', style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminTextMuted)),
+                      Expanded(child: Text(item.fruit, style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminText))),
+                    ],
+                  ),
                   const SizedBox(height: 6),
                   Row(children: [
                     const Icon(Icons.location_on_outlined, size: 14, color: AppColors.adminTextMuted),

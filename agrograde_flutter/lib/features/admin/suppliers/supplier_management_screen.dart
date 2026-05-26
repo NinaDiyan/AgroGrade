@@ -70,7 +70,7 @@ class SupplierManagementScreen extends ConsumerWidget {
                 );
               }
               return Column(
-                children: suppliers.map((s) => _SupplierCard(supplier: s)).toList(),
+                children: suppliers.asMap().entries.map((e) => _SupplierCard(supplier: e.value, index: e.key)).toList(),
               );
             },
           ),
@@ -97,9 +97,16 @@ class _SupplierFormDialog extends ConsumerStatefulWidget {
 class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _emailCtrl;
-  late final TextEditingController _locationCtrl;
+  String _selectedState = 'Selangor';
   bool _isActive = true;
   bool _loading = false;
+
+  final List<String> _states = [
+    'Johor', 'Kedah', 'Kelantan', 'Melaka', 'Negeri Sembilan',
+    'Pahang', 'Perak', 'Perlis', 'Pulau Pinang', 'Sabah',
+    'Sarawak', 'Selangor', 'Terengganu', 'Kuala Lumpur',
+    'Putrajaya', 'Labuan'
+  ];
 
   bool get _isEditing => widget.existing != null;
 
@@ -108,16 +115,31 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.existing?.name ?? '');
     _emailCtrl = TextEditingController(text: widget.existing?.contactEmail ?? '');
-    _locationCtrl = TextEditingController(text: widget.existing?.location ?? '');
     _isActive = widget.existing?.isActive ?? true;
+
+    if (widget.existing != null) {
+      final existingLoc = widget.existing!.location;
+      // Just take the state name if it has ", MY" appended
+      final cleanLoc = existingLoc.replaceAll(', MY', '').trim();
+      if (_states.contains(cleanLoc)) {
+        _selectedState = cleanLoc;
+      }
+    }
   }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
     _emailCtrl.dispose();
-    _locationCtrl.dispose();
     super.dispose();
+  }
+
+  InputDecoration _inputDecor(String label) {
+    return InputDecoration(
+      labelText: label,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    );
   }
 
   @override
@@ -128,11 +150,20 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Supplier Name'), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
-              const SizedBox(height: 12),
-              TextField(controller: _emailCtrl, decoration: const InputDecoration(labelText: 'Contact Email'), keyboardType: TextInputType.emailAddress, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
-              const SizedBox(height: 12),
-              TextField(controller: _locationCtrl, decoration: const InputDecoration(labelText: 'Location'), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
+              TextField(controller: _nameCtrl, decoration: _inputDecor('Supplier Name (e.g., OrchardPro)'), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
+              const SizedBox(height: 16),
+              TextField(controller: _emailCtrl, decoration: _inputDecor('Contact Email'), keyboardType: TextInputType.emailAddress, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                value: _selectedState,
+                decoration: _inputDecor('Location (State)'),
+                dropdownColor: Colors.white,
+                items: _states.map((st) => DropdownMenuItem(value: st, child: Text(st))).toList(),
+                onChanged: (val) {
+                  if (val != null) setState(() => _selectedState = val);
+                },
+                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+              ),
               const SizedBox(height: 12),
               SwitchListTile(
                 title: const Text('Active', style: TextStyle(fontSize: 14)),
@@ -164,11 +195,14 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
     setState(() => _loading = true);
     try {
       final repo = ref.read(supplierRepoProvider);
+      // Append country automatically
+      final fullLocation = '$_selectedState, MY';
+      
       if (_isEditing) {
         await repo.update(widget.existing!.id, {
           'name': _nameCtrl.text.trim(),
           'contactEmail': _emailCtrl.text.trim(),
-          'location': _locationCtrl.text.trim(),
+          'location': fullLocation,
           'isActive': _isActive,
         });
       } else {
@@ -176,7 +210,7 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
           id: '',
           name: _nameCtrl.text.trim(),
           contactEmail: _emailCtrl.text.trim(),
-          location: _locationCtrl.text.trim(),
+          location: fullLocation,
           isActive: _isActive,
           goodRate: 0.0,
           totalInspections: 0,
@@ -194,7 +228,8 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
 
 class _SupplierCard extends ConsumerWidget {
   final SupplierModel supplier;
-  const _SupplierCard({required this.supplier});
+  final int index;
+  const _SupplierCard({required this.supplier, required this.index});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -229,6 +264,7 @@ class _SupplierCard extends ConsumerWidget {
                 spacing: 8, runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  Text('${index + 1}.', style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminTextMuted)),
                   Text(supplier.name, style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminText)),
                   _StatusBadge(isActive: supplier.isActive),
                 ],
@@ -268,6 +304,7 @@ class _SupplierCard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(children: [
+                Text('${index + 1}. ', style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminTextMuted)),
                 Flexible(child: Text(supplier.name, style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminText), overflow: TextOverflow.ellipsis)),
                 const SizedBox(width: 8),
                 _StatusBadge(isActive: supplier.isActive),

@@ -57,7 +57,7 @@ class UserManagementScreen extends ConsumerWidget {
             error: (err, stack) => Center(child: Text('Error loading accounts: $err')),
             data: (users) {
               if (users.isEmpty) return _EmptyState();
-              return Column(children: users.map((u) => _UserCard(user: u)).toList());
+              return Column(children: users.asMap().entries.map((e) => _UserCard(user: e.value, index: e.key)).toList());
             },
           ),
         ],
@@ -74,7 +74,8 @@ class UserManagementScreen extends ConsumerWidget {
 
 class _UserCard extends ConsumerWidget {
   final UserModel user;
-  const _UserCard({required this.user});
+  final int index;
+  const _UserCard({required this.user, required this.index});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Container(
@@ -83,6 +84,10 @@ class _UserCard extends ConsumerWidget {
         decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.adminBorder)),
         child: Row(
           children: [
+            SizedBox(
+              width: 28,
+              child: Text('${index + 1}.', style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminTextMuted)),
+            ),
             CircleAvatar(
               radius: 22,
               backgroundColor: user.role == UserRole.admin ? const Color(0xFF1D4ED8) : AppColors.forest,
@@ -210,6 +215,14 @@ class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
     super.dispose();
   }
 
+  InputDecoration _inputDecor(String label) {
+    return InputDecoration(
+      labelText: label,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: Text('Edit User', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
@@ -218,13 +231,13 @@ class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Username'), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
-              const SizedBox(height: 12),
-              TextField(enabled: false, decoration: InputDecoration(labelText: 'Email', hintText: widget.user.email), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminTextMuted)),
-              const SizedBox(height: 12),
+              TextField(controller: _nameCtrl, decoration: _inputDecor('Username'), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
+              const SizedBox(height: 16),
+              TextField(enabled: false, decoration: _inputDecor('Email (Cannot be changed)').copyWith(hintText: widget.user.email), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminTextMuted)),
+              const SizedBox(height: 16),
               DropdownButtonFormField<UserRole>(
                 value: _selectedRole,
-                decoration: const InputDecoration(labelText: 'Role'),
+                decoration: _inputDecor('Role'),
                 dropdownColor: Colors.white,
                 items: const [
                   DropdownMenuItem(value: UserRole.admin, child: Text('Admin')),
@@ -284,6 +297,14 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
   UserRole _selectedRole = UserRole.staff;
   bool _loading = false;
 
+  InputDecoration _inputDecor(String label) {
+    return InputDecoration(
+      labelText: label,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: Text('Add User Account', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
@@ -293,14 +314,14 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               _field('Username', _name),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               _field('Email', _email, keyboard: TextInputType.emailAddress),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               _field('Password', _pass, obscure: true),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               DropdownButtonFormField<UserRole>(
                 value: _selectedRole,
-                decoration: const InputDecoration(labelText: 'Role'),
+                decoration: _inputDecor('Role'),
                 dropdownColor: Colors.white,
                 items: const [
                   DropdownMenuItem(value: UserRole.admin, child: Text('Admin')),
@@ -329,7 +350,7 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
         controller: ctrl,
         keyboardType: keyboard,
         obscureText: obscure,
-        decoration: InputDecoration(labelText: hint),
+        decoration: _inputDecor(hint),
         style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
       );
 

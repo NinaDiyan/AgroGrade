@@ -252,7 +252,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         style: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate),
         decoration: InputDecoration(
           prefixIcon: const Icon(Icons.mail_outline_rounded, size: 20, color: Color(0xFF1B4332)),
-          hintText: 'you@agrograde.io',
+          hintText: 'Enter Email or Username',
           hintStyle: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate.withOpacity(0.35)),
           errorText: _emailError,
         ),
@@ -266,7 +266,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         style: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate),
         decoration: InputDecoration(
           prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20, color: Color(0xFF1B4332)),
-          hintText: '••••••••',
+          hintText: 'Enter Password',
           hintStyle: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate.withOpacity(0.35)),
           errorText: _passError,
           suffixIcon: IconButton(
