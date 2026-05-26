@@ -14,6 +14,7 @@ import '../../../core/services/ai_service.dart';
 import '../../../core/services/firestore_service.dart';
 import '../../../core/services/storage_service.dart';
 import '../../../shared/models/inspection_model.dart';
+import '../../../core/providers/inspection_providers.dart';
 import '../../auth/auth_provider.dart';
 
 /// Simulated camera screen — ready to swap in real camera plugin later.
@@ -255,7 +256,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
       imageUrl: finalImageUrl,
     );
 
-    await FirestoreService.addInspection(inspection);
+    await ref.read(inspectionRepositoryProvider).addInspection(inspection);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

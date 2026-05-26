@@ -1,64 +1,70 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/services/firestore_service.dart';
 import '../../../shared/models/supplier_model.dart';
+import '../../../core/providers/supplier_providers.dart';
 
-class SupplierManagementScreen extends StatelessWidget {
+class SupplierManagementScreen extends ConsumerWidget {
   const SupplierManagementScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isCompact = constraints.maxWidth < 600;
-                return Wrap(
-                  spacing: 16,
-                  runSpacing: 12,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Supplier Management', style: AppTextStyles.headlineMedium.copyWith(color: AppColors.adminText)),
-                        Text('Manage your produce suppliers', style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted)),
-                      ],
-                    ),
-                    SizedBox(
-                      width: isCompact ? double.infinity : null,
-                      child: ElevatedButton.icon(
-                        onPressed: () {},
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.forest, foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          minimumSize: Size.zero,
-                        ),
-                        icon: const Icon(Icons.add_rounded, size: 16),
-                        label: const Text('Add Supplier'),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final suppliersAsync = ref.watch(suppliersProvider);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isCompact = constraints.maxWidth < 600;
+              return Wrap(
+                spacing: 16,
+                runSpacing: 12,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Supplier Management', style: AppTextStyles.headlineMedium.copyWith(color: AppColors.adminText)),
+                      Text('Manage your produce suppliers', style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted)),
+                    ],
+                  ),
+                  SizedBox(
+                    width: isCompact ? double.infinity : null,
+                    child: ElevatedButton.icon(
+                      onPressed: () {},
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.forest, foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        minimumSize: Size.zero,
                       ),
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: const Text('Add Supplier'),
                     ),
-                  ],
-                );
-              }
-            ),
-            const SizedBox(height: 20),
-            StreamBuilder<List<SupplierModel>>(
-              stream: FirestoreService.suppliersStream(),
-              builder: (ctx, snap) {
-                final suppliers = snap.data ?? _mockSuppliers;
-                return Column(
-                  children: suppliers.map((s) => _SupplierCard(supplier: s)).toList(),
-                );
-              },
-            ),
-          ],
-        ),
-      );
+                  ),
+                ],
+              );
+            }
+          ),
+          const SizedBox(height: 20),
+          suppliersAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (err, stack) => Center(child: Text('Error loading suppliers: $err')),
+            data: (suppliers) {
+              final items = suppliers.isEmpty ? _mockSuppliers : suppliers;
+              return Column(
+                children: items.map((s) => _SupplierCard(supplier: s)).toList(),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 
   static final _mockSuppliers = [
     SupplierModel(id: '1', name: 'GreenValley Farms', contactEmail: 'green@valley.com', location: 'Sabah', isActive: true, goodRate: 94.0, totalInspections: 1240),

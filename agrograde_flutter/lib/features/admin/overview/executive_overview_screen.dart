@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/services/firestore_service.dart';
 import '../../../shared/models/inspection_model.dart';
-import '../../../shared/models/supplier_model.dart';
+import '../../../core/providers/inspection_providers.dart';
+import '../../../core/providers/supplier_providers.dart';
 
 class ExecutiveOverviewScreen extends StatelessWidget {
   const ExecutiveOverviewScreen({super.key});
@@ -107,57 +108,62 @@ class _PageHeader extends StatelessWidget {
       );
 }
 
-class _KpiCards extends StatelessWidget {
+class _KpiCards extends ConsumerWidget {
   @override
-  Widget build(BuildContext context) => StreamBuilder<List<InspectionModel>>(
-        stream: FirestoreService.allInspectionsStream(),
-        builder: (ctx, snap) {
-          final items = snap.data ?? [];
-          final total = items.length;
-          final defective = items.where((i) => !i.isGood).length;
-          final defRate = total == 0 ? 0.0 : (defective / total * 100);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final inspectionsAsync = ref.watch(allInspectionsProvider);
+    final suppliersAsync = ref.watch(suppliersProvider);
 
-          return StreamBuilder<List<SupplierModel>>(
-            stream: FirestoreService.suppliersStream(),
-            builder: (ctx2, snap2) {
-              final suppliers =
-                  snap2.data?.where((s) => s.isActive).length ?? 0;
-              return LayoutBuilder(
-                builder: (_, c) {
-                  final cols = c.maxWidth > 900
-                      ? 4
-                      : (c.maxWidth > 550 ? 2 : 1);
-                  final childAspectRatio = c.maxWidth > 900
-                      ? 1.6
-                      : (c.maxWidth > 550 ? 2.0 : 2.1);
+    return inspectionsAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (err, stack) => Center(child: Text('Error loading KPIs: $err')),
+      data: (items) {
+        final total = items.length;
+        final defective = items.where((i) => !i.isGood).length;
+        final defRate = total == 0 ? 0.0 : (defective / total * 100);
 
-                  return GridView.count(
-                    crossAxisCount: cols,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisSpacing: 14,
-                    mainAxisSpacing: 14,
-                    childAspectRatio: childAspectRatio,
-                    children: [
-                      _KpiCard('Total Inspections', '$total', '+8.2%', true,
-                          Icons.assignment_rounded, AppColors.forest, AppColors.mintLight),
-                      _KpiCard('Defect Rate', '${defRate.toStringAsFixed(1)}%',
-                          '-1.1%', true, Icons.warning_amber_rounded,
-                          const Color(0xFFD97706), const Color(0xFFFEF3C7)),
-                      _KpiCard('Active Suppliers', '$suppliers', '+3', true,
-                          Icons.local_shipping_rounded, const Color(0xFF2563EB),
-                          const Color(0xFFDBEAFE)),
-                      _KpiCard('Revenue at Risk', '\$24,560', '+\$3,200', false,
-                          Icons.trending_down_rounded, const Color(0xFFDC2626),
-                          const Color(0xFFFEE2E2)),
-                    ],
-                  );
-                },
-              );
-            },
-          );
-        },
-      );
+        return suppliersAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (err, stack) => Center(child: Text('Error loading suppliers: $err')),
+          data: (suppliersList) {
+            final suppliers = suppliersList.where((s) => s.isActive).length;
+            return LayoutBuilder(
+              builder: (_, c) {
+                final cols = c.maxWidth > 900
+                    ? 4
+                    : (c.maxWidth > 550 ? 2 : 1);
+                final childAspectRatio = c.maxWidth > 900
+                    ? 1.6
+                    : (c.maxWidth > 550 ? 2.0 : 2.1);
+
+                return GridView.count(
+                  crossAxisCount: cols,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 14,
+                  childAspectRatio: childAspectRatio,
+                  children: [
+                    _KpiCard('Total Inspections', '$total', '+8.2%', true,
+                        Icons.assignment_rounded, AppColors.forest, AppColors.mintLight),
+                    _KpiCard('Defect Rate', '${defRate.toStringAsFixed(1)}%',
+                        '-1.1%', true, Icons.warning_amber_rounded,
+                        const Color(0xFFD97706), const Color(0xFFFEF3C7)),
+                    _KpiCard('Active Suppliers', '$suppliers', '+3', true,
+                        Icons.local_shipping_rounded, const Color(0xFF2563EB),
+                        const Color(0xFFDBEAFE)),
+                    _KpiCard('Revenue at Risk', '\$24,560', '+\$3,200', false,
+                        Icons.trending_down_rounded, const Color(0xFFDC2626),
+                        const Color(0xFFFEE2E2)),
+                  ],
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
 }
 
 class _KpiCard extends StatelessWidget {
@@ -222,36 +228,40 @@ class _KpiCard extends StatelessWidget {
       );
 }
 
-class _ChartsRow extends StatelessWidget {
+class _ChartsRow extends ConsumerWidget {
   @override
-  Widget build(BuildContext context) => StreamBuilder<List<InspectionModel>>(
-        stream: FirestoreService.allInspectionsStream(),
-        builder: (ctx, snap) {
-          final items = snap.data ?? [];
-          return LayoutBuilder(
-            builder: (_, c) {
-              final isWide = c.maxWidth > 800;
-              if (isWide) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 2, child: _QualityDonut(items: items)),
-                    const SizedBox(width: 14),
-                    Expanded(flex: 3, child: _SupplierBar()),
-                  ],
-                );
-              }
-              return Column(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final inspectionsAsync = ref.watch(allInspectionsProvider);
+
+    return inspectionsAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (err, stack) => Center(child: Text('Error loading charts: $err')),
+      data: (items) {
+        return LayoutBuilder(
+          builder: (_, c) {
+            final isWide = c.maxWidth > 800;
+            if (isWide) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _QualityDonut(items: items),
-                  const SizedBox(height: 14),
-                  _SupplierBar(),
+                  Expanded(flex: 2, child: _QualityDonut(items: items)),
+                  const SizedBox(width: 14),
+                  Expanded(flex: 3, child: _SupplierBar()),
                 ],
               );
-            },
-          );
-        },
-      );
+            }
+            return Column(
+              children: [
+                _QualityDonut(items: items),
+                const SizedBox(height: 14),
+                _SupplierBar(),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
 }
 
 class _QualityDonut extends StatelessWidget {
@@ -463,55 +473,58 @@ class _SupplierBar extends StatelessWidget {
       );
 }
 
-class _RecentInspectionsTable extends StatelessWidget {
+class _RecentInspectionsTable extends ConsumerWidget {
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.adminBorder)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Recent Inspection Activity',
-                    style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                TextButton(
-                  onPressed: () {},
-                  child: Text(
-                    'View All →',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.forest,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            StreamBuilder<List<InspectionModel>>(
-              stream: FirestoreService.allInspectionsStream(),
-              builder: (ctx, snap) {
-                final items = snap.data?.take(5).toList() ?? _mockRows;
-                return Column(
-                  children:
-                      items.map((row) => _TableRow(inspection: row)).toList(),
-                );
-              },
-            ),
-          ],
-        ),
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final inspectionsAsync = ref.watch(allInspectionsProvider);
 
-  static final _mockRows = <InspectionModel>[];
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.adminBorder)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Recent Inspection Activity',
+                  style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: () {},
+                child: Text(
+                  'View All →',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.forest,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          inspectionsAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (err, stack) => Center(child: Text('Error loading inspections: $err')),
+            data: (items) {
+              final list = items.take(5).toList();
+              return Column(
+                children:
+                    list.map((row) => _TableRow(inspection: row)).toList(),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _TableRow extends StatelessWidget {

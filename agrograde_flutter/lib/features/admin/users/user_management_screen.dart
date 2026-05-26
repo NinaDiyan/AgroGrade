@@ -1,65 +1,69 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/services/firestore_service.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../shared/models/user_model.dart';
+import '../../../core/providers/user_providers.dart';
 
-class UserManagementScreen extends StatelessWidget {
+class UserManagementScreen extends ConsumerWidget {
   const UserManagementScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isCompact = constraints.maxWidth < 600;
-                return Wrap(
-                  spacing: 16,
-                  runSpacing: 12,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('User Permissions', style: AppTextStyles.headlineMedium.copyWith(color: AppColors.adminText)),
-                        Text('Manage inspector accounts', style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted)),
-                      ],
-                    ),
-                    SizedBox(
-                      width: isCompact ? double.infinity : null,
-                      child: ElevatedButton.icon(
-                        onPressed: () => _showAddStaffDialog(context),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.forest, foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          minimumSize: Size.zero,
-                        ),
-                        icon: const Icon(Icons.person_add_rounded, size: 16),
-                        label: const Text('Add Staff'),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final staffListAsync = ref.watch(staffListProvider);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isCompact = constraints.maxWidth < 600;
+              return Wrap(
+                spacing: 16,
+                runSpacing: 12,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('User Permissions', style: AppTextStyles.headlineMedium.copyWith(color: AppColors.adminText)),
+                      Text('Manage inspector accounts', style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted)),
+                    ],
+                  ),
+                  SizedBox(
+                    width: isCompact ? double.infinity : null,
+                    child: ElevatedButton.icon(
+                      onPressed: () => _showAddStaffDialog(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.forest, foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        minimumSize: Size.zero,
                       ),
+                      icon: const Icon(Icons.person_add_rounded, size: 16),
+                      label: const Text('Add Staff'),
                     ),
-                  ],
-                );
-              }
-            ),
-            const SizedBox(height: 20),
-            StreamBuilder<List<UserModel>>(
-              stream: FirestoreService.staffUsersStream(),
-              builder: (ctx, snap) {
-                if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-                final users = snap.data ?? [];
-                if (users.isEmpty) return _EmptyState();
-                return Column(children: users.map((u) => _UserCard(user: u)).toList());
-              },
-            ),
-          ],
-        ),
-      );
+                  ),
+                ],
+              );
+            }
+          ),
+          const SizedBox(height: 20),
+          staffListAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (err, stack) => Center(child: Text('Error loading staff accounts: $err')),
+            data: (users) {
+              if (users.isEmpty) return _EmptyState();
+              return Column(children: users.map((u) => _UserCard(user: u)).toList());
+            },
+          ),
+        ],
+      ),
+    );
+  }
 
   void _showAddStaffDialog(BuildContext context) {
     showDialog(context: context, builder: (_) => const _AddStaffDialog());
