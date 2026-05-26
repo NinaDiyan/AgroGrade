@@ -55,12 +55,22 @@ class SupplierRepository {
 
   // ── Write ───────────────────────────────────────────────────────────────
 
-  Future<void> add(SupplierModel supplier) async {
+  Future<String> add(SupplierModel supplier) async {
     if (!_isFirebaseAvailable) {
-      _mockSuppliers.add(supplier);
-      return;
+      final mockId = 'sup_${DateTime.now().millisecondsSinceEpoch}';
+      _mockSuppliers.add(SupplierModel(
+        id: mockId,
+        name: supplier.name,
+        contactEmail: supplier.contactEmail,
+        location: supplier.location,
+        isActive: supplier.isActive,
+        goodRate: supplier.goodRate,
+        totalInspections: supplier.totalInspections,
+      ));
+      return mockId;
     }
-    await _collection.add(supplier.toMap());
+    final docRef = await _collection.add(supplier.toMap());
+    return docRef.id;
   }
 
   Future<void> update(String id, Map<String, dynamic> data) async {

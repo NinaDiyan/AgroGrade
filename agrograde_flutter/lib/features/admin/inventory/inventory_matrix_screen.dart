@@ -564,9 +564,9 @@ class _InlineSupplierFormDialogState extends ConsumerState<_InlineSupplierFormDi
         goodRate: 0,
         totalInspections: 0,
       );
-      final docRef = await ref.read(supplierRepoProvider).add(newSup);
+      final docId = await ref.read(supplierRepoProvider).add(newSup);
       final finalSupplier = SupplierModel(
-        id: docRef.id,
+        id: docId,
         name: newSup.name,
         contactEmail: newSup.contactEmail,
         location: newSup.location,
