@@ -141,6 +141,7 @@ class AuthService {
     required String email,
     required String password,
     required UserRole role,
+    bool isActive = true,
   }) async {
     if (isFirebaseAvailable) {
       FirebaseApp? tempApp;
@@ -163,7 +164,7 @@ class AuthService {
           'email': email.trim(),
           'role': role.name,
           'createdAt': FieldValue.serverTimestamp(),
-          'isActive': true,
+          'isActive': isActive,
         });
       } catch (e) {
         debugPrint('[AuthService] Create user account error: $e');
