@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -499,14 +501,7 @@ class _RecentInspectionsTable extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               TextButton(
-                onPressed: () {
-                  inspectionsAsync.whenData((items) {
-                    showDialog(
-                      context: context,
-                      builder: (context) => _AllInspectionsDialog(inspections: items),
-                    );
-                  });
-                },
+                onPressed: () => _showAllInspectionsDialog(context, ref),
                 child: Text(
                   'View All →',
                   style: AppTextStyles.bodySmall.copyWith(
@@ -539,13 +534,6 @@ class _TableRow extends StatelessWidget {
   final InspectionModel inspection;
   const _TableRow({required this.inspection});
 
-  void _showAuditDetail(BuildContext context, InspectionModel inspection) {
-    showDialog(
-      context: context,
-      builder: (context) => _InspectionDetailDialog(inspection: inspection),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final ok = inspection.isGood;
@@ -555,422 +543,352 @@ class _TableRow extends StatelessWidget {
 
     final isCompact = MediaQuery.of(context).size.width < 600;
 
-    Widget content;
-    if (isCompact) {
-      content = Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-        decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Color(0xFFF9FAFB)))),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          inspection.fruit,
-                          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText, fontWeight: FontWeight.bold),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        shortId,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          color: AppColors.adminTextFaint,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    inspection.supplierName,
-                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Row(
-              mainAxisSize: MainAxisSize.min,
+    return InkWell(
+      onTap: () => _showAuditDetailDialog(context, inspection),
+      borderRadius: BorderRadius.circular(8),
+      child: isCompact ? _buildCompactRow(context, shortId, ok) : _buildWideRow(context, shortId, ok),
+    );
+  }
+
+  Widget _buildCompactRow(BuildContext context, String shortId, bool ok) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Color(0xFFF9FAFB)))),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.adminBg,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    inspection.gradeLabel,
-                    style: AppTextStyles.labelSmall.copyWith(color: AppColors.adminText, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: ok ? const Color(0xFFDBEAFE) : const Color(0xFFFEE2E2),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    inspection.statusLabel,
-                    style: AppTextStyles.labelSmall.copyWith(
-                      color: ok ? const Color(0xFF1E40AF) : const Color(0xFF991B1B),
-                      fontWeight: FontWeight.w600,
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        inspection.fruit,
+                        style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText, fontWeight: FontWeight.bold),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Text(
+                      shortId,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: AppColors.adminTextFaint,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  inspection.supplierName,
+                  style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
-          ],
-        ),
-      );
-    } else {
-      content = Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-        decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Color(0xFFF9FAFB)))),
-        child: Row(
-          children: [
-            Text(shortId,
-                style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.adminTextFaint,
-                    fontFamily: 'monospace')),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 2,
-              child: Text(
-                inspection.fruit,
-                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 3,
-              child: Text(
-                inspection.supplierName,
-                style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
+          ),
+          const SizedBox(width: 12),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
                   color: AppColors.adminBg,
-                  borderRadius: BorderRadius.circular(6)),
-              child: Center(
-                  child: Text(inspection.gradeLabel,
-                      style: AppTextStyles.labelSmall
-                          .copyWith(color: AppColors.adminText))),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: ok ? const Color(0xFFDBEAFE) : const Color(0xFFFEE2E2),
-                borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  inspection.gradeLabel,
+                  style: AppTextStyles.labelSmall.copyWith(color: AppColors.adminText, fontWeight: FontWeight.w600),
+                ),
               ),
-              child: Text(inspection.statusLabel,
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: ok ? const Color(0xFFDBEAFE) : const Color(0xFFFEE2E2),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  inspection.statusLabel,
                   style: AppTextStyles.labelSmall.copyWith(
-                      color: ok ? const Color(0xFF1E40AF) : const Color(0xFF991B1B))),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return InkWell(
-      onTap: () => _showAuditDetail(context, inspection),
-      borderRadius: BorderRadius.circular(8),
-      hoverColor: AppColors.adminBg,
-      child: content,
+                    color: ok ? const Color(0xFF1E40AF) : const Color(0xFF991B1B),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
-}
 
-class _AllInspectionsDialog extends StatelessWidget {
-  final List<InspectionModel> inspections;
-  const _AllInspectionsDialog({required this.inspections});
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      clipBehavior: Clip.antiAlias,
-      child: Container(
-        width: 600,
-        height: 600,
-        color: Colors.white,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-              color: AppColors.adminBg,
-              child: Row(
-                children: [
-                  const Icon(Icons.history_outlined, color: AppColors.forest, size: 24),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'All Historical Inspections',
-                          style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText),
-                        ),
-                        Text(
-                          'Total of ${inspections.length} audit records found',
-                          style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 22, color: AppColors.adminTextMuted),
-                    onPressed: () => Navigator.pop(context),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                  ),
-                ],
-              ),
+  Widget _buildWideRow(BuildContext context, String shortId, bool ok) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Color(0xFFF9FAFB)))),
+      child: Row(
+        children: [
+          Text(shortId,
+              style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.adminTextFaint,
+                  fontFamily: 'monospace')),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 2,
+            child: Text(
+              inspection.fruit,
+              style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+              overflow: TextOverflow.ellipsis,
             ),
-            Expanded(
-              child: inspections.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.search_off_outlined, size: 48, color: AppColors.adminTextFaint.withValues(alpha: 0.5)),
-                          const SizedBox(height: 12),
-                          Text('No inspection records found', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminTextMuted)),
-                        ],
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      itemCount: inspections.length,
-                      itemBuilder: (context, index) {
-                        final item = inspections[index];
-                        return _TableRow(inspection: item);
-                      },
-                    ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 3,
+            child: Text(
+              inspection.supplierName,
+              style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted),
+              overflow: TextOverflow.ellipsis,
             ),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(
-                color: Color(0xFFFAFAFA),
-                border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: Text('Close', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.forest, fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+                color: AppColors.adminBg,
+                borderRadius: BorderRadius.circular(6)),
+            child: Center(
+                child: Text(inspection.gradeLabel,
+                    style: AppTextStyles.labelSmall
+                        .copyWith(color: AppColors.adminText))),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: ok ? const Color(0xFFDBEAFE) : const Color(0xFFFEE2E2),
+              borderRadius: BorderRadius.circular(20),
             ),
-          ],
-        ),
+            child: Text(inspection.statusLabel,
+                style: AppTextStyles.labelSmall.copyWith(
+                    color: ok ? const Color(0xFF1E40AF) : const Color(0xFF991B1B))),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _InspectionDetailDialog extends StatelessWidget {
-  final InspectionModel inspection;
-  const _InspectionDetailDialog({required this.inspection});
+// ── Helpers for dialogs and widgets ─────────────────────────────────────────
 
-  @override
-  Widget build(BuildContext context) {
-    final ok = inspection.isGood;
-    final timestampStr = DateFormat('MMM d, yyyy · h:mm a').format(inspection.timestamp);
-    final confidencePct = (inspection.aiConfidence * 100).toStringAsFixed(1);
+void _showAuditDetailDialog(BuildContext context, InspectionModel inspection) {
+  final ok = inspection.isGood;
+  final shortId = inspection.id.substring(
+      0,
+      inspection.id.length > 8 ? 8 : inspection.id.length).toUpperCase();
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      clipBehavior: Clip.antiAlias,
-      child: Container(
-        width: 440,
-        color: Colors.white,
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Row(
+        children: [
+          const Icon(Icons.assignment_turned_in_outlined, color: AppColors.forest),
+          const SizedBox(width: 10),
+          Text('Inspection Audit: $shortId', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
+        ],
+      ),
+      content: SizedBox(
+        width: 420,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                color: AppColors.adminBg,
-                child: Row(
-                  children: [
-                    const Icon(Icons.analytics_outlined, color: AppColors.forest, size: 22),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Inspection Audit Detail',
-                        style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminText),
-                      ),
+              if (inspection.imageUrl != null && inspection.imageUrl!.isNotEmpty) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    height: 240,
+                    width: double.infinity,
+                    child: _buildSafeImage(
+                      inspection.imageUrl!,
+                      ok: ok,
+                      fit: BoxFit.cover,
+                      placeholderSize: 48,
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 20, color: AppColors.adminTextMuted),
-                      onPressed: () => Navigator.pop(context),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                ),
-              ),
-              if (inspection.imageUrl != null && inspection.imageUrl!.isNotEmpty)
-                Image.network(
-                  inspection.imageUrl!,
-                  height: 220,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => _imagePlaceholder(),
-                )
-              else
-                _imagePlaceholder(),
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    _detailRow('Document ID', inspection.id, isCode: true),
-                    const Divider(height: 20),
-                    _detailRow('Inspector', '${inspection.staffName} (${inspection.staffId.substring(0, inspection.staffId.length > 6 ? 6 : inspection.staffId.length).toUpperCase()})'),
-                    const Divider(height: 20),
-                    _detailRow('Supplier', inspection.supplierName),
-                    const Divider(height: 20),
-                    _detailRow('Produce Type', inspection.fruit),
-                    const Divider(height: 20),
-                    _detailRow(
-                      'Quality Status',
-                      inspection.statusLabel,
-                      badgeColor: ok ? const Color(0xFFDBEAFE) : const Color(0xFFFEE2E2),
-                      badgeTextColor: ok ? const Color(0xFF1E40AF) : const Color(0xFF991B1B),
-                    ),
-                    const Divider(height: 20),
-                    _detailRow(
-                      'Assigned Grade',
-                      inspection.gradeLabel,
-                      badgeColor: AppColors.adminBg,
-                      badgeTextColor: AppColors.adminText,
-                    ),
-                    const Divider(height: 20),
-                    _detailRow(
-                      'AI Confidence',
-                      '$confidencePct%',
-                      widget: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('$confidencePct%', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText, fontWeight: FontWeight.bold)),
-                          const SizedBox(width: 8),
-                          SizedBox(
-                            width: 60,
-                            height: 6,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(3),
-                              child: LinearProgressIndicator(
-                                value: inspection.aiConfidence,
-                                backgroundColor: const Color(0xFFE5E7EB),
-                                color: inspection.aiConfidence > 0.85 ? Colors.green : Colors.orange,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Divider(height: 20),
-                    _detailRow('Timestamp', timestampStr),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.forest,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(double.infinity, 44),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  child: const Text('Close Audit View'),
                 ),
-              ),
+                const SizedBox(height: 18),
+              ],
+              _auditRow('Inspector', inspection.staffName.isEmpty ? 'Unknown Staff' : inspection.staffName, Icons.person_outline_rounded),
+              _auditRow('Fruit', inspection.fruit, Icons.restaurant_menu_rounded),
+              _auditRow('Grade', inspection.gradeLabel, Icons.grade_outlined),
+              _auditRow('Supplier', inspection.supplierName.isEmpty ? 'Unknown Supplier' : inspection.supplierName, Icons.local_shipping_outlined),
+              _auditRow('AI Confidence', '${(inspection.aiConfidence * 100).toStringAsFixed(1)}%', Icons.psychology_outlined),
+              _auditRow('Status', ok ? 'Good Quality' : 'Defective / Rejected', Icons.check_circle_outline_rounded,
+                  valueColor: ok ? const Color(0xFF059669) : const Color(0xFFDC2626)),
+              _auditRow('Date', DateFormat('MMMM d, yyyy · h:mm a').format(inspection.timestamp), Icons.calendar_today_outlined),
             ],
           ),
         ),
       ),
-    );
-  }
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close', style: TextStyle(color: AppColors.forest, fontWeight: FontWeight.bold)),
+        ),
+      ],
+    ),
+  );
+}
 
-  Widget _imagePlaceholder() => Container(
-        height: 180,
-        color: const Color(0xFFF3F4F6),
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.image_not_supported_outlined, size: 36, color: AppColors.adminTextFaint.withValues(alpha: 0.5)),
-              const SizedBox(height: 8),
-              Text(
-                'No Image Capture Available',
-                style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextFaint),
-              ),
-            ],
+void _showAllInspectionsDialog(BuildContext context, WidgetRef ref) {
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Row(
+        children: [
+          const Icon(Icons.assignment_rounded, color: AppColors.forest),
+          const SizedBox(width: 10),
+          Text('All Inspection Records', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
+        ],
+      ),
+      content: SizedBox(
+        width: 600,
+        height: 500,
+        child: Consumer(
+          builder: (context, ref, child) {
+            final inspectionsAsync = ref.watch(allInspectionsProvider);
+            return inspectionsAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (err, stack) => Center(child: Text('Error: $err')),
+              data: (items) {
+                if (items.isEmpty) {
+                  return const Center(child: Text('No inspections recorded yet.'));
+                }
+                return ListView.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    final ok = item.isGood;
+                    return ListTile(
+                      title: Text(item.fruit, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text('${item.supplierName} · by ${item.staffName}'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: ok ? const Color(0xFFD1FAE5) : const Color(0xFFFEE2E2),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              item.statusLabel,
+                              style: TextStyle(
+                                color: ok ? const Color(0xFF065F46) : const Color(0xFF991B1B),
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.chevron_right_rounded, size: 16),
+                        ],
+                      ),
+                      onTap: () {
+                        // Close history list dialog first
+                        Navigator.pop(context);
+                        // Open detail dialog
+                        _showAuditDetailDialog(context, item);
+                      },
+                    );
+                  },
+                );
+              },
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close', style: TextStyle(color: AppColors.forest, fontWeight: FontWeight.bold)),
+        ),
+      ],
+    ),
+  );
+}
+
+Widget _auditRow(String label, String value, IconData icon, {Color? valueColor}) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Row(
+      children: [
+        Icon(icon, size: 18, color: AppColors.adminTextMuted),
+        const SizedBox(width: 10),
+        Text(label, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminTextMuted)),
+        const Spacer(),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: valueColor ?? AppColors.adminText,
+              fontWeight: FontWeight.bold,
+            ),
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-      );
-
-  Widget _detailRow(String label, String value, {
-    Color? badgeColor,
-    Color? badgeTextColor,
-    bool isCode = false,
-    Widget? widget,
-  }) {
-    Widget valueWidget;
-    if (widget != null) {
-      valueWidget = widget;
-    } else if (badgeColor != null) {
-      valueWidget = Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: badgeColor,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          value,
-          style: AppTextStyles.labelSmall.copyWith(color: badgeTextColor, fontWeight: FontWeight.bold),
-        ),
-      );
-    } else {
-      valueWidget = Text(
-        value,
-        style: isCode
-            ? const TextStyle(fontFamily: 'monospace', fontSize: 11, color: AppColors.adminTextMuted)
-            : AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText, fontWeight: FontWeight.w500),
-      );
-    }
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminTextMuted)),
-        const SizedBox(width: 12),
-        Flexible(child: valueWidget),
       ],
+    ),
+  );
+}
+
+Widget _buildSafeImage(String path, {required bool ok, BoxFit fit = BoxFit.cover, double? placeholderSize}) {
+  if (path.startsWith('data:image')) {
+    try {
+      final base64Str = path.split(',').last;
+      final bytes = base64Decode(base64Str);
+      return Image.memory(
+        bytes,
+        fit: fit,
+        errorBuilder: (context, error, stackTrace) => _imagePlaceholderStub(ok, size: placeholderSize),
+      );
+    } catch (e) {
+      return _imagePlaceholderStub(ok, size: placeholderSize);
+    }
+  }
+  if (path.startsWith('http') || path.startsWith('blob:')) {
+    return Image.network(
+      path,
+      fit: fit,
+      errorBuilder: (context, error, stackTrace) => _imagePlaceholderStub(ok, size: placeholderSize),
     );
   }
+  if (kIsWeb) {
+    return _imagePlaceholderStub(ok, size: placeholderSize);
+  }
+  return _imagePlaceholderStub(ok, size: placeholderSize);
+}
+
+Widget _imagePlaceholderStub(bool ok, {double? size}) {
+  return Container(
+    color: const Color(0xFFF3F4F6),
+    child: Center(
+      child: Icon(
+        ok ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
+        color: ok ? AppColors.forest.withValues(alpha: 0.3) : const Color(0xFFB23A3A).withValues(alpha: 0.3),
+        size: size ?? 24,
+      ),
+    ),
+  );
 }
