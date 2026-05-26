@@ -4,10 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/services/firestore_service.dart';
 import '../../../features/auth/auth_provider.dart';
 import '../../../shared/models/inspection_model.dart';
 
+import '../../../core/providers/inspection_providers.dart';
 import '../../../shared/models/user_model.dart';
 
 class StaffHomeScreen extends ConsumerWidget {
@@ -30,8 +30,8 @@ class StaffHomeScreen extends ConsumerWidget {
         child: Column(
           children: [
             _buildTopBar(context, ref, user.name, dateLabel, user.initials),
-            Expanded(
-              child: _HomeBody(staffId: user.uid),
+            const Expanded(
+              child: _HomeBody(),
             ),
           ],
         ),
@@ -65,40 +65,43 @@ class StaffHomeScreen extends ConsumerWidget {
       );
 }
 
-class _HomeBody extends StatelessWidget {
-  final String staffId;
-  const _HomeBody({required this.staffId});
+class _HomeBody extends ConsumerWidget {
+  const _HomeBody();
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<Map<String, int>>(
-        future: FirestoreService.todayStaffCounts(staffId),
-        builder: (ctx, snap) {
-          final c = snap.data ?? {'total': 0, 'good': 0, 'defective': 0};
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-            children: [
-              _SummaryBanner(counts: c),
-              const SizedBox(height: 24),
-              Text('Quick Actions', style: AppTextStyles.titleLarge.copyWith(color: AppColors.slate)),
-              const SizedBox(height: 12),
-              _QuickActionsGrid(),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Recent Activity', style: AppTextStyles.titleLarge.copyWith(color: AppColors.slate)),
-                  TextButton(
-                    onPressed: () => context.go(AppRoutes.history),
-                    child: Text('View All', style: AppTextStyles.bodySmall.copyWith(color: AppColors.forest, fontWeight: FontWeight.w600)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              _RecentActivity(staffId: staffId),
-            ],
-          );
-        },
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final countsAsync = ref.watch(todayCountsProvider);
+
+    return countsAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (err, stack) => Center(child: Text('Error loading dashboard: $err')),
+      data: (c) {
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+          children: [
+            _SummaryBanner(counts: c),
+            const SizedBox(height: 24),
+            Text('Quick Actions', style: AppTextStyles.titleLarge.copyWith(color: AppColors.slate)),
+            const SizedBox(height: 12),
+            _QuickActionsGrid(),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Recent Activity', style: AppTextStyles.titleLarge.copyWith(color: AppColors.slate)),
+                TextButton(
+                  onPressed: () => context.go(AppRoutes.history),
+                  child: Text('View All', style: AppTextStyles.bodySmall.copyWith(color: AppColors.forest, fontWeight: FontWeight.w600)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const _RecentActivity(),
+          ],
+        );
+      },
+    );
+  }
 }
 
 class _SummaryBanner extends StatelessWidget {
@@ -267,27 +270,30 @@ class _ActionTile extends StatelessWidget {
       );
 }
 
-class _RecentActivity extends StatelessWidget {
-  final String staffId;
-  const _RecentActivity({required this.staffId});
+class _RecentActivity extends ConsumerWidget {
+  const _RecentActivity();
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<List<InspectionModel>>(
-        stream: FirestoreService.staffInspectionStream(staffId),
-        builder: (ctx, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return Column(
-              children: List.generate(3, (_) => Container(
-                margin: const EdgeInsets.only(bottom: 8), height: 64,
-                decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14)),
-              )),
-            );
-          }
-          final items = snap.data?.take(5).toList() ?? [];
-          if (items.isEmpty) return _EmptyState();
-          return Column(children: items.map((i) => _InspectionTile(inspection: i)).toList());
-        },
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final inspectionsAsync = ref.watch(staffInspectionsProvider);
+
+    return inspectionsAsync.when(
+      loading: () => Column(
+        children: List.generate(3, (_) => Container(
+          margin: const EdgeInsets.only(bottom: 8), height: 64,
+          decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14)),
+        )),
+      ),
+      error: (err, stack) => Center(child: Text('Error: $err')),
+      data: (items) {
+        final recentItems = items.take(5).toList();
+        if (recentItems.isEmpty) return _EmptyState();
+        return Column(
+          children: recentItems.map((i) => _InspectionTile(inspection: i)).toList(),
+        );
+      },
+    );
+  }
 }
 
 class _InspectionTile extends StatelessWidget {

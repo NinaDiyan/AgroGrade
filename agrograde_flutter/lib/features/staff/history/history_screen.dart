@@ -7,24 +7,15 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/services/firestore_service.dart';
-import '../../../features/auth/auth_provider.dart';
 import '../../../shared/models/inspection_model.dart';
-
-import '../../../shared/models/user_model.dart';
+import '../../../core/providers/inspection_providers.dart';
 
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(currentUserProvider) ?? UserModel(
-      uid: 'mock_staff_uid',
-      name: 'Mock Inspector',
-      email: 'inspector@agrograde.io',
-      role: UserRole.staff,
-      createdAt: DateTime.now(),
-    );
+    final inspectionsAsync = ref.watch(staffInspectionsProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F3ED), // Cream background
@@ -34,13 +25,10 @@ class HistoryScreen extends ConsumerWidget {
         elevation: 0,
         automaticallyImplyLeading: false, // Don't show back arrow if it's a primary tab
       ),
-      body: StreamBuilder<List<InspectionModel>>(
-        stream: FirestoreService.staffInspectionStream(user.uid),
-        builder: (ctx, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final items = snap.data ?? [];
+      body: inspectionsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, stack) => Center(child: Text('Error: $err')),
+        data: (items) {
           if (items.isEmpty) return _EmptyState();
           return ListView.separated(
             padding: const EdgeInsets.all(20),

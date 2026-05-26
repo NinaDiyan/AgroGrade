@@ -1,23 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'core/theme/app_theme.dart';
 import 'core/router/app_router.dart';
 import 'core/services/ai_service.dart';
-
-// TODO: After running `flutterfire configure`, uncomment this line:
-// import 'firebase_options.dart';
+import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // ── Firebase initialisation ─────────────────────────────────────────────
-  // Once you have run `flutterfire configure`, replace with:
-  //   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   try {
-    await Firebase.initializeApp();
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    // Configure Firestore offline persistence
+    FirebaseFirestore.instance.settings = const Settings(
+      persistenceEnabled: true,
+      cacheSizeBytes: 52428800, // 50 MB
+    );
   } catch (_) {
-    // Firebase not yet configured — app will run with mock/local data.
+    // Fallback if initialization fails
   }
 
   // ── AI Service initialisation ───────────────────────────────────────────

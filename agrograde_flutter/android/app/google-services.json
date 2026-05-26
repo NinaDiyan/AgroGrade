@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "663669043316",
+    "project_id": "agrograde-d5004",
+    "storage_bucket": "agrograde-d5004.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:663669043316:android:0817d4075ccb3878236121",
+        "android_client_info": {
+          "package_name": "io.agrograde.agrograde"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCdk1a4dk63gUDYgjMpQQFZlgHW3ROY4og"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
