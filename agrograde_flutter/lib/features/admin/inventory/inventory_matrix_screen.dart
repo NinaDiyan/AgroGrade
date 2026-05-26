@@ -287,7 +287,6 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
                 // ── Supplier Dropdown (Always visible/safe) ──────────────────
                 suppliersAsync.when(
                   loading: () => DropdownButtonFormField<String>(
-                    enabled: false,
                     decoration: _buildDecoration(
                       label: 'Supplier',
                       placeholder: 'Loading suppliers...',
@@ -297,7 +296,6 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
                     onChanged: null,
                   ),
                   error: (err, stack) => DropdownButtonFormField<String>(
-                    enabled: false,
                     decoration: _buildDecoration(
                       label: 'Supplier',
                       placeholder: 'Error loading suppliers',
