@@ -21,6 +21,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   final _passCtrl = TextEditingController();
   bool _showPass = false;
   bool _isSigningIn = false;
+  String? _emailError;
+  String? _passError;
 
   // Demo credentials (removed to resolve GitGuardian security alerts)
   static const _demoStaffEmail    = '';
@@ -47,11 +49,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   void _fillStaffDemo() {
     _emailCtrl.text = _demoStaffEmail;
     _passCtrl.text  = _demoPassword;
+    setState(() {
+      _emailError = null;
+      _passError = null;
+    });
   }
 
   void _fillAdminDemo() {
     _emailCtrl.text = _demoAdminEmail;
     _passCtrl.text  = _demoPassword;
+    setState(() {
+      _emailError = null;
+      _passError = null;
+    });
   }
 
   @override
@@ -63,10 +73,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   }
 
   Future<void> _signIn() async {
+    setState(() {
+      _emailError = null;
+      _passError = null;
+    });
+
+    final email = _emailCtrl.text.trim();
+    final pass = _passCtrl.text;
+
+    bool hasError = false;
+
+    if (email.isEmpty) {
+      setState(() => _emailError = 'Username or Email is required');
+      hasError = true;
+    } else if (email.contains('@') && !RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email)) {
+      setState(() => _emailError = 'Please enter a valid email address');
+      hasError = true;
+    }
+
+    if (pass.isEmpty) {
+      setState(() => _passError = 'Password is required');
+      hasError = true;
+    } else if (pass.length < 6) {
+      setState(() => _passError = 'Password must be at least 6 characters');
+      hasError = true;
+    }
+
+    if (hasError) return;
+
     setState(() => _isSigningIn = true);
     final success = await ref.read(authProvider.notifier).signIn(
-          email: _emailCtrl.text,
-          password: _passCtrl.text,
+          email: email,
+          password: pass,
         );
     if (!mounted) return;
     setState(() => _isSigningIn = false);
@@ -178,13 +216,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 ],
               ).withHeight(28),
 
-              // ── Dev bypass (always visible for supervisor demo) ───────
-              SizedBox(height: isCompact ? 16 : 32),
-              _DevBypassPanel(),
-
-              const SizedBox(height: 16),
+              const SizedBox(height: 24),
               Text(
-                'v1.0.9 · Build 2026.05.26.5',
+                'v1.1.0 · Build 2026.05.26.6',
                 style: TextStyle(
                   color: AppColors.slate.withValues(alpha: 0.35),
                   fontSize: 10,
@@ -220,6 +254,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           prefixIcon: const Icon(Icons.mail_outline_rounded, size: 20, color: Color(0xFF1B4332)),
           hintText: 'you@agrograde.io',
           hintStyle: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate.withOpacity(0.35)),
+          errorText: _emailError,
         ),
       );
 
@@ -233,6 +268,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20, color: Color(0xFF1B4332)),
           hintText: '••••••••',
           hintStyle: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate.withOpacity(0.35)),
+          errorText: _passError,
           suffixIcon: IconButton(
             icon: Icon(
               _showPass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
@@ -366,100 +402,6 @@ class _SignInButton extends StatelessWidget {
               : Text('Sign In', style: AppTextStyles.titleMedium),
         ),
       );
-}
-
-// ──────────────────────────────────────────────
-// 🛠️  Developer Bypass Panel (DEBUG only)
-// ──────────────────────────────────────────────
-
-class _DevBypassPanel extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => Column(
-        children: [
-          // Divider with label
-          Row(
-            children: [
-              Expanded(child: Divider(color: Colors.orange.withValues(alpha: 0.4))),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    Icon(Icons.bug_report_rounded, size: 14, color: Colors.orange.shade700),
-                    const SizedBox(width: 4),
-                    Text(
-                      'DEV BYPASS',
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: Colors.orange.shade700,
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(child: Divider(color: Colors.orange.withValues(alpha: 0.4))),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _BypassButton(
-                  label: 'Staff View',
-                  icon: Icons.badge_outlined,
-                  route: AppRoutes.staffHome,
-                  color: AppColors.forest,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _BypassButton(
-                  label: 'Admin View',
-                  icon: Icons.admin_panel_settings_outlined,
-                  route: AppRoutes.adminOverview,
-                  color: const Color(0xFF1D4ED8),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Only visible in debug mode',
-            style: AppTextStyles.bodySmall.copyWith(
-              color: Colors.orange.shade600,
-              fontSize: 10,
-            ),
-          ),
-        ],
-      );
-}
-
-class _BypassButton extends ConsumerWidget {
-  final String label, route;
-  final IconData icon;
-  final Color color;
-  const _BypassButton({required this.label, required this.icon, required this.route, required this.color});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return OutlinedButton.icon(
-      onPressed: () {
-        final role = label.contains('Admin') ? UserRole.admin : UserRole.staff;
-        debugPrint('[DevBypass] Button "$label" tapped. Initiating mock login for role: $role. Target route: $route');
-        ref.read(authProvider.notifier).signInMock(role);
-        debugPrint('[DevBypass] Mock state applied successfully. Current authenticated user: ${ref.read(authProvider).user?.name} (${ref.read(authProvider).user?.role})');
-        debugPrint('[DevBypass] Navigating to: $route');
-        context.go(route);
-      },
-      icon: Icon(icon, size: 16, color: color),
-      label: Text(label, style: AppTextStyles.bodySmall.copyWith(color: color, fontWeight: FontWeight.w600)),
-      style: OutlinedButton.styleFrom(
-        side: BorderSide(color: color.withValues(alpha: 0.5)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        backgroundColor: color.withValues(alpha: 0.05),
-      ),
-    );
-  }
 }
 
 // Helper extension

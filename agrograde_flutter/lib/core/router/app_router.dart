@@ -73,22 +73,30 @@ CustomTransitionPage<T> slideTransitionPage<T>({
   );
 }
 
+class RouterNotifier extends ChangeNotifier {
+  final Ref _ref;
+
+  RouterNotifier(this._ref) {
+    _ref.listen(authProvider, (_, __) => notifyListeners());
+  }
+}
+
+final routerNotifierProvider = Provider<RouterNotifier>((ref) {
+  return RouterNotifier(ref);
+});
+
 // ── Router provider ────────────────────────────────────────────────────────
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authProvider);
+  final notifier = ref.read(routerNotifierProvider);
 
   return GoRouter(
     initialLocation: AppRoutes.splash,
+    refreshListenable: notifier,
 
     redirect: (BuildContext context, GoRouterState state) {
+      final authState = ref.read(authProvider);
       final loc = state.matchedLocation;
-
-      // 🛠️ DEV BYPASS: In debug mode, allow navigating anywhere without auth.
-      if (kDebugMode) {
-        if (loc == AppRoutes.splash || loc == AppRoutes.login) return null;
-        return null; // allow all other routes freely in debug
-      }
 
       final isLoading = authState.isLoading;
       final isAuth    = authState.isAuthenticated;
