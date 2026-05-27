@@ -94,6 +94,11 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
           _maxZoom = maxZ > 4.0 ? 4.0 : maxZ;
           _currentZoom = minZ;
         });
+        try {
+          await controller.setZoomLevel(minZ);
+        } catch (zoomError) {
+          debugPrint('[CameraScreen] Error setting initial zoom level: $zoomError');
+        }
       }
     } catch (e) {
       debugPrint('[CameraScreen] Error initializing camera controller / zoom: $e');
@@ -563,24 +568,10 @@ class _Viewfinder extends StatelessWidget {
       );
     }
     if (controller != null && controller!.value.isInitialized) {
-      // On Web, we want to prevent FittedBox(fit: BoxFit.cover) from aggressively cropping/zooming
-      // the landscape video track into a portrait viewport. Using BoxFit.contain or BoxFit.fitWidth
-      // keeps the view aligned without crop-zooming.
       if (kIsWeb) {
-        final mediaQuery = MediaQuery.of(context);
-        final isPortrait = mediaQuery.size.height > mediaQuery.size.width;
-        return ClipRect(
-          child: SizedBox(
-            width: double.infinity,
-            height: double.infinity,
-            child: FittedBox(
-              fit: BoxFit.cover,
-              child: SizedBox(
-                width: isPortrait ? 100 : 100 * controller!.value.aspectRatio,
-                height: isPortrait ? 100 * controller!.value.aspectRatio : 100,
-                child: CameraPreview(controller!),
-              ),
-            ),
+        return SizedBox.expand(
+          child: ClipRect(
+            child: controller!.buildPreview(),
           ),
         );
       }
