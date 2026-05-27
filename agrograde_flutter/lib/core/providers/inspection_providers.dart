@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../repositories/inspection_repository.dart';
 import '../services/firestore_service.dart';
@@ -35,4 +36,18 @@ final todayCountsProvider = FutureProvider<Map<String, int>>((ref) {
   final repo = ref.read(inspectionRepoProvider);
   if (user == null) return {'total': 0, 'good': 0, 'defective': 0};
   return repo.todayCounts(user.uid);
+});
+
+// ── Export History stream ───────────────────────────────────────────
+
+final exportHistoryProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
+  if (!FirestoreService.isFirebaseAvailable) {
+    return Stream.value([]);
+  }
+  final FirebaseFirestore db = FirebaseFirestore.instance;
+  return db
+      .collection('exports')
+      .orderBy('timestamp', descending: true)
+      .snapshots()
+      .map((snapshot) => snapshot.docs.map((doc) => doc.data()).toList());
 });

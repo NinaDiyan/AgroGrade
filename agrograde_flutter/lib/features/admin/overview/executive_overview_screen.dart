@@ -9,6 +9,7 @@ import '../../../shared/models/inspection_model.dart';
 import '../../../core/providers/inspection_providers.dart';
 import '../../../core/providers/supplier_providers.dart';
 import 'widgets/export_report_dialog.dart';
+import 'widgets/export_history_dialog.dart';
 
 class ExecutiveOverviewScreen extends StatelessWidget {
   const ExecutiveOverviewScreen({super.key});
@@ -73,7 +74,7 @@ class _PageHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              ElevatedButton.icon(
+               ElevatedButton.icon(
                 onPressed: () {
                   debugPrint('[ExecutiveOverviewScreen] Action: "Export" button clicked. Opening ExportReportDialog.');
                   showDialog(
@@ -92,6 +93,27 @@ class _PageHeader extends StatelessWidget {
                 ),
                 icon: const Icon(Icons.download_rounded, size: 16),
                 label: const Text('Export'),
+              ),
+              const SizedBox(width: 12),
+              OutlinedButton.icon(
+                onPressed: () {
+                  debugPrint('[ExecutiveOverviewScreen] Action: "Export History" clicked. Opening ExportHistoryDialog.');
+                  showDialog(
+                    context: context,
+                    builder: (context) => const ExportHistoryDialog(),
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: AppColors.adminBorder),
+                  foregroundColor: AppColors.adminText,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  minimumSize: Size.zero,
+                ),
+                icon: const Icon(Icons.history_rounded, size: 16, color: AppColors.adminTextMuted),
+                label: const Text('Export History'),
               ),
             ],
           );
