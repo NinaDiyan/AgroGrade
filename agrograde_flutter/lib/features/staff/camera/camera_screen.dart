@@ -85,23 +85,31 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
 
     try {
       await controller.initialize();
-      final minZ = await controller.getMinZoomLevel();
-      final maxZ = await controller.getMaxZoomLevel();
+      double minZ = 1.0;
+      double maxZ = 1.0;
+      try {
+        minZ = await controller.getMinZoomLevel();
+        maxZ = await controller.getMaxZoomLevel();
+      } catch (zoomError) {
+        debugPrint('[CameraScreen] Zoom levels not supported by device: $zoomError');
+      }
+
       if (mounted) {
         setState(() {
           _minZoom = minZ;
-          // Cap the maximum zoom level at 4.0 to limit zoom scroll.
           _maxZoom = maxZ > 4.0 ? 4.0 : maxZ;
           _currentZoom = minZ;
         });
-        try {
-          await controller.setZoomLevel(minZ);
-        } catch (zoomError) {
-          debugPrint('[CameraScreen] Error setting initial zoom level: $zoomError');
+        if (minZ > 1.0 || maxZ > minZ) {
+          try {
+            await controller.setZoomLevel(minZ);
+          } catch (zoomError) {
+            debugPrint('[CameraScreen] Error setting initial zoom level: $zoomError');
+          }
         }
       }
     } catch (e) {
-      debugPrint('[CameraScreen] Error initializing camera controller / zoom: $e');
+      debugPrint('[CameraScreen] Error initializing camera controller: $e');
     }
     if (mounted) {
       setState(() => _isCameraLoading = false);
@@ -177,6 +185,10 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
         } catch (cropError) {
           debugPrint('[CameraScreen] Error applying digital zoom crop: $cropError');
         }
+      }
+
+      if (kIsWeb) {
+        bytes = await _resizeAndCompressImage(bytes);
       }
 
       final result = await AiService.classifyBytes(bytes);
@@ -264,25 +276,67 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
       imageUrl: finalImageUrl,
     );
 
-    await ref.read(inspectionRepoProvider).addInspection(inspection);
-    ref.invalidate(todayCountsProvider);
+    try {
+      await ref.read(inspectionRepoProvider).addInspection(inspection);
+      ref.invalidate(todayCountsProvider);
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Inspection saved successfully!', style: TextStyle(color: Colors.white)),
-          backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          margin: const EdgeInsets.all(16),
-        ),
-      );
-      setState(() {
-        _showResult = false;
-        _result = null;
-        _capturedImagePath = null;
-      });
-      context.go(AppRoutes.history);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Inspection saved successfully!', style: TextStyle(color: Colors.white)),
+            backgroundColor: AppColors.success,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            margin: const EdgeInsets.all(16),
+          ),
+        );
+        setState(() {
+          _showResult = false;
+          _result = null;
+          _capturedImagePath = null;
+        });
+        context.go(AppRoutes.history);
+      }
+    } catch (e) {
+      debugPrint('[CameraScreen] Error saving inspection: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to save inspection: ${e.toString()}', style: const TextStyle(color: Colors.white)),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            margin: const EdgeInsets.all(16),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<Uint8List> _resizeAndCompressImage(Uint8List bytes) async {
+    try {
+      final decoded = img.decodeImage(bytes);
+      if (decoded == null) return bytes;
+
+      img.Image resized;
+      if (decoded.width > decoded.height) {
+        if (decoded.width > 640) {
+          resized = img.copyResize(decoded, width: 640);
+        } else {
+          resized = decoded;
+        }
+      } else {
+        if (decoded.height > 640) {
+          resized = img.copyResize(decoded, height: 640);
+        } else {
+          resized = decoded;
+        }
+      }
+
+      return Uint8List.fromList(img.encodeJpg(resized, quality: 75));
+    } catch (e) {
+      debugPrint('[CameraScreen] Error resizing image: $e');
+      return bytes;
     }
   }
 
