@@ -540,12 +540,18 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
                             items: [
                               const DropdownMenuItem<String>(
                                 value: null,
-                                child: Text('No Supplier / General Batch'),
+                                child: Text(
+                                  'No Supplier (General)',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                               ...activeSuppliers.map(
                                 (s) => DropdownMenuItem(
                                   value: s.id,
-                                  child: Text(s.name),
+                                  child: Text(
+                                    s.name,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ),
                             ],
@@ -710,7 +716,7 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
                           ),
                         )
                       : Text(
-                          _isEditing ? 'Save Item' : 'Create Item',
+                          _isEditing ? 'Save' : 'Create',
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
@@ -1033,7 +1039,7 @@ class _InlineSupplierFormDialogState
                         ),
                       )
                     : const Text(
-                        'Create Supplier',
+                        'Create',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,

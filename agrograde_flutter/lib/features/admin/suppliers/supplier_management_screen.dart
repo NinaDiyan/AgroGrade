@@ -503,7 +503,7 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
                         ),
                       )
                     : Text(
-                        _isEditing ? 'Save Supplier' : 'Create Supplier',
+                        _isEditing ? 'Save' : 'Create',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,

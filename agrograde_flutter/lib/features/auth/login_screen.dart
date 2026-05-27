@@ -222,7 +222,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
               const SizedBox(height: 24),
               Text(
-                'v1.1.9 · Build 2026.05.27 22:37 (15)',
+                'v1.1.10 · Build 2026.05.27 22:53 (16)',
                 style: TextStyle(
                   color: AppColors.slate.withValues(alpha: 0.35),
                   fontSize: 10,

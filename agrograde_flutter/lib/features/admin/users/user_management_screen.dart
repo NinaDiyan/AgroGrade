@@ -781,7 +781,7 @@ class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
                         ),
                       )
                     : const Text(
-                        'Save Changes',
+                        'Save',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
@@ -1120,7 +1120,7 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
                         ),
                       )
                     : const Text(
-                        'Create User',
+                        'Create',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
