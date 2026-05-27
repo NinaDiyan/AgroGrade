@@ -107,7 +107,7 @@ AlertDialog(
     child: Column(
       children: [
         // Form field row with badge
-        Row(
+         Row(
           children: [
             Container(
               width: 42,
@@ -116,7 +116,11 @@ AlertDialog(
                 color: const Color(0xFFE8F0EE),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.business, color: Color(0xFF1A3C34)),
+              child: const Icon(
+                Icons.business_rounded,
+                color: Color(0xFF1A3C34),
+                size: 20,
+              ),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -156,3 +160,31 @@ AlertDialog(
   ],
 );
 ```
+
+## 6. Icon Badge Reference
+
+Every field row badge Container must always include an explicit Icon child with color: const Color(0xFF1A3C34) and size: 20. Never leave a badge Container without a child. To ensure rendering stability on web across all browser platforms, compatible standard Material icons must be used instead of newer rounded variants where web rendering support is inconsistent.
+
+### Icon Map
+
+Use the following verified compatible icons for each field type:
+
+*   **Username / Name**          → `Icons.person_rounded`
+*   **Email Address**            → `Icons.email` (verified compatible fallback for `Icons.mail_rounded`)
+*   **Password**                 → `Icons.lock_rounded`
+*   **Phone Number**             → `Icons.phone_rounded`
+*   **Location / State**         → `Icons.location_on_rounded`
+*   **System Role**              → `Icons.security` (verified compatible fallback for `Icons.admin_panel_settings_rounded`)
+*   **Supplier**                 → `Icons.business` (verified compatible fallback for `Icons.business_rounded`)
+*   **Product**                  → `Icons.inventory_2_rounded`
+*   **Category**                 → `Icons.category_rounded`
+*   **Date**                     → `Icons.calendar_today_rounded`
+*   **Quantity**                 → `Icons.shopping_cart` (verified compatible fallback for `Icons.numbers_rounded`)
+*   **Price / Amount**           → `Icons.attach_money_rounded`
+*   **Notes / Remarks**          → `Icons.notes_rounded`
+*   **Status / Toggle**          → `Icons.toggle_on_rounded`
+*   **Warehouse**                → `Icons.warehouse` (verified compatible fallback for `Icons.warehouse_rounded`)
+*   **Grade / Score**            → `Icons.grade_rounded`
+
+If a field type is not listed above, pick the closest matching Material icon, preferring verified standard icons if the `_rounded` variant renders blank on Flutter Web.
+

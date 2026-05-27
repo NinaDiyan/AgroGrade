@@ -22,7 +22,8 @@ class UserModel {
   });
 
   static UserRole _roleFromString(String? r) {
-    switch (r) {
+    if (r == null) return UserRole.unknown;
+    switch (r.trim().toLowerCase()) {
       case 'admin':
         return UserRole.admin;
       case 'staff':

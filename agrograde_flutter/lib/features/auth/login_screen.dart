@@ -25,9 +25,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   String? _passError;
 
   // Demo credentials (removed to resolve GitGuardian security alerts)
-  static const _demoStaffEmail    = '';
-  static const _demoAdminEmail    = '';
-  static const _demoPassword      = '';
+  static const _demoStaffEmail = '';
+  static const _demoAdminEmail = '';
+  static const _demoPassword = '';
 
   @override
   void initState() {
@@ -48,7 +48,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
   void _fillStaffDemo() {
     _emailCtrl.text = _demoStaffEmail;
-    _passCtrl.text  = _demoPassword;
+    _passCtrl.text = _demoPassword;
     setState(() {
       _emailError = null;
       _passError = null;
@@ -57,7 +57,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
   void _fillAdminDemo() {
     _emailCtrl.text = _demoAdminEmail;
-    _passCtrl.text  = _demoPassword;
+    _passCtrl.text = _demoPassword;
     setState(() {
       _emailError = null;
       _passError = null;
@@ -86,7 +86,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     if (email.isEmpty) {
       setState(() => _emailError = 'Username or Email is required');
       hasError = true;
-    } else if (email.contains('@') && !RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email)) {
+    } else if (email.contains('@') &&
+        !RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email)) {
       setState(() => _emailError = 'Please enter a valid email address');
       hasError = true;
     }
@@ -102,10 +103,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     if (hasError) return;
 
     setState(() => _isSigningIn = true);
-    final success = await ref.read(authProvider.notifier).signIn(
-          email: email,
-          password: pass,
-        );
+    final success = await ref
+        .read(authProvider.notifier)
+        .signIn(email: email, password: pass);
     if (!mounted) return;
     setState(() => _isSigningIn = false);
 
@@ -157,7 +157,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               // ── Title ──────────────────────────────────────────────────
               Text(
                 'AgroGrade',
-                style: AppTextStyles.displayLarge.copyWith(color: AppColors.forest),
+                style: AppTextStyles.displayLarge.copyWith(
+                  color: AppColors.forest,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -194,8 +196,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 alignment: Alignment.centerRight,
                 child: Text(
                   'Forgot password?',
-                  style: AppTextStyles.bodySmall
-                      .copyWith(color: AppColors.forest, fontWeight: FontWeight.w600),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.forest,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
 
@@ -218,7 +222,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
               const SizedBox(height: 24),
               Text(
-                'v1.1.0 · Build 2026.05.26.6',
+                'v1.1.7 · Build 2026.05.27.13',
                 style: TextStyle(
                   color: AppColors.slate.withValues(alpha: 0.35),
                   fontSize: 10,
@@ -236,61 +240,80 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   }
 
   Widget _buildLabel(String text) => Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          text,
-          style: AppTextStyles.bodySmall.copyWith(
-            color: AppColors.slate.withOpacity(0.65),
-          ),
-        ),
-      );
+    alignment: Alignment.centerLeft,
+    child: Text(
+      text,
+      style: AppTextStyles.bodySmall.copyWith(
+        color: AppColors.slate.withOpacity(0.65),
+      ),
+    ),
+  );
 
   Widget _buildEmailField() => TextField(
-        controller: _emailCtrl,
-        keyboardType: TextInputType.emailAddress,
-        textInputAction: TextInputAction.next,
-        style: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate),
-        decoration: InputDecoration(
-          prefixIcon: const Icon(Icons.mail_outline_rounded, size: 20, color: Color(0xFF1B4332)),
-          hintText: 'Enter Email or Username',
-          hintStyle: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate.withOpacity(0.35)),
-          errorText: _emailError,
-        ),
-      );
+    controller: _emailCtrl,
+    keyboardType: TextInputType.emailAddress,
+    textInputAction: TextInputAction.next,
+    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate),
+    decoration: InputDecoration(
+      prefixIcon: const Icon(
+        Icons.mail_outline_rounded,
+        size: 20,
+        color: Color(0xFF1B4332),
+      ),
+      hintText: 'Enter Email or Username',
+      hintStyle: AppTextStyles.bodyMedium.copyWith(
+        color: AppColors.slate.withOpacity(0.35),
+      ),
+      errorText: _emailError,
+    ),
+  );
 
   Widget _buildPasswordField() => TextField(
-        controller: _passCtrl,
-        obscureText: !_showPass,
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => _signIn(),
-        style: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate),
-        decoration: InputDecoration(
-          prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20, color: Color(0xFF1B4332)),
-          hintText: 'Enter Password',
-          hintStyle: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate.withOpacity(0.35)),
-          errorText: _passError,
-          suffixIcon: IconButton(
-            icon: Icon(
-              _showPass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-              size: 20,
-              color: AppColors.slate.withOpacity(0.5),
-            ),
-            onPressed: () => setState(() => _showPass = !_showPass),
-          ),
+    controller: _passCtrl,
+    obscureText: !_showPass,
+    textInputAction: TextInputAction.done,
+    onSubmitted: (_) => _signIn(),
+    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate),
+    decoration: InputDecoration(
+      prefixIcon: const Icon(
+        Icons.lock_outline_rounded,
+        size: 20,
+        color: Color(0xFF1B4332),
+      ),
+      hintText: 'Enter Password',
+      hintStyle: AppTextStyles.bodyMedium.copyWith(
+        color: AppColors.slate.withOpacity(0.35),
+      ),
+      errorText: _passError,
+      suffixIcon: IconButton(
+        icon: Icon(
+          _showPass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+          size: 20,
+          color: AppColors.slate.withOpacity(0.5),
         ),
-      );
+        onPressed: () => setState(() => _showPass = !_showPass),
+      ),
+    ),
+  );
 
   Widget _footerText(String prefix, String action) => Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(prefix,
-              style: AppTextStyles.bodySmall.copyWith(
-                  color: AppColors.slate.withOpacity(0.6))),
-          Text(action,
-              style: AppTextStyles.bodySmall.copyWith(
-                  color: AppColors.forest, fontWeight: FontWeight.w600)),
-        ],
-      );
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Text(
+        prefix,
+        style: AppTextStyles.bodySmall.copyWith(
+          color: AppColors.slate.withOpacity(0.6),
+        ),
+      ),
+      Text(
+        action,
+        style: AppTextStyles.bodySmall.copyWith(
+          color: AppColors.forest,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ],
+  );
 }
 
 // ──────────────────────────────────────────────
@@ -300,24 +323,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 class _BrandIcon extends StatelessWidget {
   @override
   Widget _buildLogoHeader() => Container(
-        margin: const EdgeInsets.only(bottom: 24),
-        width: 115,
-        height: 115,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.forest.withOpacity(0.12),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
-            ),
-          ],
-          image: const DecorationImage(
-            image: AssetImage('assets/images/icon-agrograde.jpeg'),
-            fit: BoxFit.cover,
-          ),
+    margin: const EdgeInsets.only(bottom: 24),
+    width: 115,
+    height: 115,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      boxShadow: [
+        BoxShadow(
+          color: AppColors.forest.withOpacity(0.12),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
         ),
-      );
+      ],
+      image: const DecorationImage(
+        image: AssetImage('assets/images/icon-agrograde.jpeg'),
+        fit: BoxFit.cover,
+      ),
+    ),
+  );
   @override
   Widget build(BuildContext context) => _buildLogoHeader();
 }
@@ -328,48 +351,48 @@ class _RoleTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: TabBar(
-          controller: controller,
-          indicator: BoxDecoration(
-            color: AppColors.forest,
-            borderRadius: BorderRadius.circular(11),
+    height: 48,
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: AppColors.border),
+    ),
+    child: TabBar(
+      controller: controller,
+      indicator: BoxDecoration(
+        color: AppColors.forest,
+        borderRadius: BorderRadius.circular(11),
+      ),
+      indicatorSize: TabBarIndicatorSize.tab,
+      labelColor: AppColors.mint,
+      unselectedLabelColor: AppColors.slate.withOpacity(0.6),
+      labelStyle: AppTextStyles.titleMedium,
+      unselectedLabelStyle: AppTextStyles.bodyMedium,
+      dividerColor: Colors.transparent,
+      tabs: const [
+        Tab(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.badge_outlined, size: 16),
+              SizedBox(width: 6),
+              Text('Staff'),
+            ],
           ),
-          indicatorSize: TabBarIndicatorSize.tab,
-          labelColor: AppColors.mint,
-          unselectedLabelColor: AppColors.slate.withOpacity(0.6),
-          labelStyle: AppTextStyles.titleMedium,
-          unselectedLabelStyle: AppTextStyles.bodyMedium,
-          dividerColor: Colors.transparent,
-          tabs: const [
-            Tab(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.badge_outlined, size: 16),
-                  SizedBox(width: 6),
-                  Text('Staff'),
-                ],
-              ),
-            ),
-            Tab(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.admin_panel_settings_outlined, size: 16),
-                  SizedBox(width: 6),
-                  Text('Admin'),
-                ],
-              ),
-            ),
-          ],
         ),
-      );
+        Tab(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.admin_panel_settings_outlined, size: 16),
+              SizedBox(width: 6),
+              Text('Admin'),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _SignInButton extends StatelessWidget {
@@ -379,29 +402,29 @@ class _SignInButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: double.infinity,
-        height: 54,
-        child: ElevatedButton(
-          onPressed: isLoading ? null : onPressed,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.forest,
-            foregroundColor: AppColors.mint,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            elevation: isLoading ? 0 : 4,
-            shadowColor: AppColors.forest.withOpacity(0.35),
-          ),
-          child: isLoading
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: AppColors.mint,
-                  ),
-                )
-              : Text('Sign In', style: AppTextStyles.titleMedium),
-        ),
-      );
+    width: double.infinity,
+    height: 54,
+    child: ElevatedButton(
+      onPressed: isLoading ? null : onPressed,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.forest,
+        foregroundColor: AppColors.mint,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        elevation: isLoading ? 0 : 4,
+        shadowColor: AppColors.forest.withOpacity(0.35),
+      ),
+      child: isLoading
+          ? const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: AppColors.mint,
+              ),
+            )
+          : Text('Sign In', style: AppTextStyles.titleMedium),
+    ),
+  );
 }
 
 // Helper extension

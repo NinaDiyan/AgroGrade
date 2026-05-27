@@ -90,6 +90,14 @@ class FirestoreService {
 
   static final List<UserModel> _mockUsers = [
     UserModel(
+      uid: 'mock_admin_uid',
+      name: 'Mock Administrator',
+      email: 'admin@agrograde.io',
+      role: UserRole.admin,
+      isActive: true,
+      createdAt: DateTime.now().subtract(const Duration(days: 30)),
+    ),
+    UserModel(
       uid: 'mock_staff_uid',
       name: 'Mock Inspector',
       email: 'inspector@agrograde.io',
@@ -214,13 +222,15 @@ class FirestoreService {
       if (isFirebaseAvailable) {
         return FirebaseFirestore.instance
             .collection('users')
-            .where('role', isEqualTo: 'staff')
             .orderBy('name')
             .snapshots()
-            .map((s) => s.docs.map(UserModel.fromFirestore).toList());
+            .map((s) => s.docs
+                .map(UserModel.fromFirestore)
+                .where((u) => u.role == UserRole.staff)
+                .toList());
       }
     } catch (_) {}
-    return Stream.value(_mockUsers);
+    return Stream.value(_mockUsers.where((u) => u.role == UserRole.staff).toList());
   }
 
   static Future<UserModel?> getUserById(String uid) async {

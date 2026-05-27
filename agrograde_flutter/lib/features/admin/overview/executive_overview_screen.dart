@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/inspection_model.dart';
 import '../../../core/providers/inspection_providers.dart';
 import '../../../core/providers/supplier_providers.dart';
+import 'widgets/export_report_dialog.dart';
 
 class ExecutiveOverviewScreen extends StatelessWidget {
   const ExecutiveOverviewScreen({super.key});
@@ -73,7 +74,13 @@ class _PageHeader extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               ElevatedButton.icon(
-                onPressed: () {},
+                onPressed: () {
+                  debugPrint('[ExecutiveOverviewScreen] Action: "Export" button clicked. Opening ExportReportDialog.');
+                  showDialog(
+                    context: context,
+                    builder: (context) => const ExportReportDialog(),
+                  );
+                },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.forest,
                   foregroundColor: Colors.white,

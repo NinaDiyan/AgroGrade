@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:image/image.dart' as img;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -40,6 +41,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
   double _minZoom = 1.0;
   double _maxZoom = 1.0;
   double _currentZoom = 1.0;
+  double _baseZoom = 1.0;
 
   @override
   void initState() {
@@ -76,7 +78,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
   Future<void> _setupCameraController(CameraDescription cameraDescription) async {
     final controller = CameraController(
       cameraDescription,
-      ResolutionPreset.medium,
+      ResolutionPreset.max, // Set to highest possible sensor quality
       enableAudio: false,
     );
     _cameraController = controller;
@@ -88,7 +90,8 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
       if (mounted) {
         setState(() {
           _minZoom = minZ;
-          _maxZoom = maxZ;
+          // Cap the maximum zoom level at 4.0 to limit zoom scroll.
+          _maxZoom = maxZ > 4.0 ? 4.0 : maxZ;
           _currentZoom = minZ;
         });
       }
@@ -285,7 +288,28 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
       body: Stack(
         children: [
           // ── Simulated viewfinder ─────────────────────────────────────
-          _Viewfinder(controller: _cameraController, isLoading: _isCameraLoading),
+          GestureDetector(
+            onScaleStart: (details) {
+              _baseZoom = _currentZoom;
+            },
+            onScaleUpdate: (details) {
+              if (_cameraController == null || !_cameraController!.value.isInitialized) return;
+              final double targetZoom = (_baseZoom * details.scale).clamp(_minZoom, _maxZoom);
+              _setZoom(targetZoom);
+            },
+            child: Listener(
+              onPointerSignal: (pointerSignal) {
+                if (pointerSignal is PointerScrollEvent) {
+                  final double scrollDelta = pointerSignal.scrollDelta.dy;
+                  // scrollDelta is positive scrolling down (zoom out), negative scrolling up (zoom in)
+                  final double zoomIncrement = -scrollDelta / 200.0;
+                  final double targetZoom = (_currentZoom + zoomIncrement).clamp(_minZoom, _maxZoom);
+                  _setZoom(targetZoom);
+                }
+              },
+              child: _Viewfinder(controller: _cameraController, isLoading: _isCameraLoading),
+            ),
+          ),
 
           // ── Top bar ──────────────────────────────────────────────────
           SafeArea(
@@ -539,6 +563,26 @@ class _Viewfinder extends StatelessWidget {
       );
     }
     if (controller != null && controller!.value.isInitialized) {
+      // On Web, we want to prevent FittedBox(fit: BoxFit.cover) from aggressively cropping/zooming
+      // the landscape video track into a portrait viewport. Using BoxFit.contain or BoxFit.fitWidth
+      // keeps the view aligned without crop-zooming.
+      if (kIsWeb) {
+        final mediaQuery = MediaQuery.of(context);
+        final isPortrait = mediaQuery.size.height > mediaQuery.size.width;
+        final double aspect = isPortrait
+            ? 1.0 / controller!.value.aspectRatio
+            : controller!.value.aspectRatio;
+        return Container(
+          color: Colors.black,
+          child: Center(
+            child: AspectRatio(
+              aspectRatio: aspect,
+              child: CameraPreview(controller!),
+            ),
+          ),
+        );
+      }
+
       return ClipRect(
         child: SizedBox(
           width: double.infinity,

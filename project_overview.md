@@ -1,70 +1,122 @@
-# AgroGrade - Project Overview
+# AgroGrade — Project Overview
 
-AgroGrade is an intelligent, cross-platform Flutter application designed to automate and streamline the fruit grading and inspection process using AI vision. It provides an intuitive interface for agricultural staff and supervisors to capture, analyze, and manage fruit quality data directly from the field or warehouse.
+AgroGrade is an intelligent, cross-platform agricultural quality control and management application built with Flutter. It streamlines the fruit grading and inspection workflow using AI vision, providing real-time quality classification for field inspectors and a comprehensive management panel for administrators.
 
-## 🚀 Key Features
+---
 
-*   **Cross-Platform Support**: Built with Flutter, supporting native mobile (iOS/Android) and Web/PWA (Progressive Web App).
-*   **AI Vision Scanner**: 
-    *   Integrated camera interface with real-time viewfinder.
-    *   Dynamic zoom controls (1x, 2x, 4x presets and slider) for precise inspection.
-    *   Programmatic digital crop to ensure the AI analyzes the exactly targeted area.
-    *   Smart camera lens selection (prioritizes rear camera on mobile and PWA).
-*   **Fruit Classification**: 
-    *   Analyzes images to detect fruit type, grade (e.g., Grade A+), condition status, and confidence level.
-    *   Detailed result popup sheet with a rounded, clickable preview of the captured image.
-*   **Inspection History**: 
-    *   Logs all captured and classified items in a clean, scrollable list.
-    *   Interactive, fullscreen, pinch-to-zoom image viewer for post-inspection review.
-*   **Platform-Safe Image Handling**: 
-    *   Seamlessly manages local file paths on native mobile.
-    *   Utilizes Base64 encoding on Web/PWA to bypass browser sandbox restrictions.
-*   **Authentication & Role Management**: 
-    *   Login interface with supervisor/staff distinction.
-    *   Dev Bypass panel for rapid testing and demonstrations.
+## 🚀 Key Features & Modules
 
-## 🛠 Technology Stack
+### 1. Inspector (Staff) Application
+* **AI Vision Viewfinder**: Custom camera interface prioritizing rear lenses with real-time digital zoom (1x, 2x, 4x quick presets and a smooth slider control).
+* **Targeted Digital Crop**: A programmatic cropping module ensures the captured image is centered and scaled before sending it to the classifier, optimizing AI prediction accuracy.
+* **AI Classification Engine**: Identifies fruit type, assigns a quality grade (A+, A, B, C, Defective), calculates AI confidence, and presents a summary via a premium slide-up result sheet.
+* **Inspection History**: A chronological log of scans with swipe-to-refresh, status badges, and an interactive, pinch-to-zoom image viewer.
 
-*   **Frontend**: Flutter (Dart)
-*   **State Management**: Riverpod (`flutter_riverpod`)
-*   **Routing**: GoRouter (`go_router`)
-*   **Image Processing**: `image` package (for programmatic crop) and `camera` plugin.
-*   **Backend & Database**: Firebase Firestore (for storing inspection history) and Firebase Storage.
-*   **Deployment**: GitHub Pages (for Web PWA), Xcode/Gradle for native builds.
+### 2. Admin Dashboard Suite
+* **Executive Overview**: High-level KPI cards (Total Inspections, Quality Pass Rate, Defect Trends) alongside charts detailing scan volume and distribution.
+* **Supplier Management**: A registry mapping inspections to specific farms/suppliers. Features quality score calculation (Good Rate %), inspection count tracking, active/inactive toggles, and direct supplier creation.
+* **Inventory Matrix**: Live stock level tracking across multiple warehouse locations with CRUD capabilities (create, read, update, delete) and supplier association.
+* **User Permissions**: Role-based access control (Admin vs. Staff) with account activation/deactivation toggles and custom warnings regarding Firebase Auth account limits.
+* **System Settings**: Configurable thresholds (minimum confidence levels), AI model version targeting, maintenance modes, and supported fruit registers.
+* **Diagnostics & Debug Console**: Live database ping test (Firestore & Auth connectivity) and an interactive log viewer pulling all button-press and async action events in real-time.
 
-## 📁 Core Project Structure
+### 3. Reporting & Export Module
+* **CSV Export**: Downloads a standard RFC 4180-compliant comma-separated value spreadsheet.
+* **XLSX Export**: Formatted spreadsheet download with custom grid headers.
+* **PDF Export**: Generates a print-ready PDF document including metadata, summary tables, and branding.
 
-The project follows a feature-first architecture to maintain scalability:
+---
+
+## 🛠️ Technology Stack & Libraries
+
+* **Core Framework**: Flutter (Dart) — targeting Web/PWA, iOS, and Android.
+* **State Management**: Riverpod (`flutter_riverpod`) — repository injection and reactive streams.
+* **Routing**: GoRouter (`go_router`) — declarative navigation and shell layouts.
+* **Database & Auth**: Firebase Authentication & Cloud Firestore.
+* **Image Processing**: `image` package (for cropping) & `camera` plugin.
+* **PWA Management**: Web-safe Base64 image representation fallback when native storage is unavailable.
+
+---
+
+## 📁 Repository Architecture
+
+AgroGrade follows a clean feature-first architecture separated into layers:
 
 ```text
-agrograde_flutter/
-├── lib/
-│   ├── core/                  # Core services, themes, and routing
-│   │   ├── router/            # GoRouter configuration
-│   │   ├── services/          # AiService, FirestoreService, StorageService
-│   │   └── theme/             # AppColors, AppTextStyles
-│   ├── features/              # Feature modules
-│   │   ├── auth/              # Login Screen, AuthProvider
-│   │   ├── staff/             # Staff-specific features
-│   │   │   ├── camera/        # CameraScreen, ResultSheet, Zoom Controls
-│   │   │   ├── history/       # HistoryScreen, Fullscreen Image Viewer
-│   │   │   └── home/          # Staff Dashboard
-│   └── shared/                # Shared widgets and models
-│       └── models/            # InspectionModel, FruitClassification
-├── android/                   # Native Android configuration (Launcher icons)
-├── ios/                       # Native iOS configuration (AppIcon.appiconset)
-└── web/                       # Web entry points and PWA manifest/icons
+lib/
+├── core/
+│   ├── providers/          # Riverpod state providers
+│   ├── repositories/       # Business logic / DB queries (UserRepository, etc.)
+│   ├── router/             # GoRouter configuration
+│   ├── services/           # Raw SDK wrappers (StorageService, AiService, etc.)
+│   └── theme/              # Central color palette and text styling tokens
+├── features/
+│   ├── admin/              # Admin pages: overview, suppliers, inventory, users, settings, diagnostics
+│   ├── auth/               # Login screen & authentication notifier
+│   └── staff/              # Staff views: camera scanner, history, analytics, profile
+└── shared/
+    └── models/             # Data serialization classes (UserModel, InspectionModel, etc.)
 ```
 
-## 🎨 UI/UX Design
+---
 
-AgroGrade prioritizes a premium, dynamic, and highly aesthetic user experience:
-*   **Modern Aesthetics**: Incorporates glassmorphism, sleek dark modes, and harmonious color palettes (Mint, Forest Green, Slate).
-*   **Micro-interactions**: Smooth transitions, animated scanning brackets, and responsive interactive elements.
-*   **Platform Fidelity**: Feels native on iOS and Android while offering a responsive, app-like experience on desktop and mobile web browsers.
+## 💾 Database Schema (Firestore)
 
-## 📦 Deployment & CI/CD
+To keep database queries fast and optimize Firebase read costs, AgroGrade utilizes flat collections and denormalized fields:
 
-*   **Web**: The application is configured to build and deploy automatically to GitHub Pages via GitHub Actions upon pushes to the `main` branch.
-*   **Icons**: A custom Python script (`generate_icons.py`) manages the generation of responsive launcher and PWA icons across all platforms from a single source JPEG.
-*   **Versioning**: Semantic versioning is displayed directly on the login screen to track deployment status (e.g., `v1.0.9 · Build 2026.05.26.5`).
+```mermaid
+erDiagram
+    users ||--o{ inspections : inspects
+    suppliers ||--o{ inspections : supplies
+    
+    users {
+        string uid PK
+        string name
+        string email
+        string role
+        boolean isActive
+        timestamp createdAt
+    }
+    
+    inspections {
+        string id PK
+        string staffId FK
+        string staffName
+        string supplierId FK
+        string supplierName
+        string fruit
+        string grade
+        string status
+        float aiConfidence
+        string imageUrl
+        timestamp timestamp
+    }
+    
+    suppliers {
+        string id PK
+        string name
+        string contactEmail
+        string location
+        boolean isActive
+        float goodRate
+        int totalInspections
+        timestamp createdAt
+    }
+```
+
+---
+
+## 🎨 UI/UX Design System
+
+* **Primary Palette**: Sleek agricultural theme featuring Forest Green (`0xFF1E3A2F`), Mint (`0xFF7DD3A1`), Slate Grey (`0xFF334155`), and Warm Cream (`0xFFF4F3ED`).
+* **Micro-interactions**: Subtle hover effects, smooth spring transitions, slide-up panels, and animated scanning lines.
+* **Design Standards**: Full dark-mode compatibility and a clean typography hierarchy using Outfit/Inter typefaces.
+
+---
+
+## ⚙️ Development Guidelines
+
+1. **Version Management**: Any code changes must accompany an increment to the build and version strings in `pubspec.yaml` and the Login Screen footer. 
+   * **Current Version**: `v1.1.7 · Build 2026.05.27.13`
+2. **Interactive Logging**: All buttons, forms, and network requests must write structured prints to the debug log console (e.g., `[UserManagementScreen] Action: "Add User" clicked.`).
+3. **Async Integrity**: Always catch async errors with a `try/catch` and present clean error alerts via `ScaffoldMessenger` context instead of allowing crashes.

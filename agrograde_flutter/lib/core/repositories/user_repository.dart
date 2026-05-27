@@ -16,6 +16,14 @@ class UserRepository {
   // ── Mock dataset (sandbox) ──────────────────────────────────────────────
   static final List<UserModel> _mockUsers = [
     UserModel(
+      uid: 'mock_admin_uid',
+      name: 'Mock Administrator',
+      email: 'admin@agrograde.io',
+      role: UserRole.admin,
+      isActive: true,
+      createdAt: DateTime.now().subtract(const Duration(days: 30)),
+    ),
+    UserModel(
       uid: 'mock_staff_uid',
       name: 'Mock Inspector',
       email: 'inspector@agrograde.io',
@@ -59,12 +67,16 @@ class UserRepository {
 
   /// Admin: stream of all staff users.
   Stream<List<UserModel>> watchStaff() {
-    if (!_isFirebaseAvailable) return Stream.value(_mockUsers);
+    if (!_isFirebaseAvailable) {
+      return Stream.value(_mockUsers.where((u) => u.role == UserRole.staff).toList());
+    }
     return _collection
-        .where('role', isEqualTo: 'staff')
         .orderBy('name')
         .snapshots()
-        .map((s) => s.docs.map(UserModel.fromFirestore).toList());
+        .map((s) => s.docs
+            .map(UserModel.fromFirestore)
+            .where((u) => u.role == UserRole.staff)
+            .toList());
   }
 
   /// Admin: stream of ALL users (admin + staff).
