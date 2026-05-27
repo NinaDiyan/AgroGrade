@@ -31,6 +31,12 @@
 
   <title>agrograde</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    /* Prevent camera preview stretching on mobile web browsers */
+    video {
+      object-fit: cover !important;
+    }
+  </style>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

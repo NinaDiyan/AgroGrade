@@ -569,15 +569,17 @@ class _Viewfinder extends StatelessWidget {
       if (kIsWeb) {
         final mediaQuery = MediaQuery.of(context);
         final isPortrait = mediaQuery.size.height > mediaQuery.size.width;
-        final double aspect = isPortrait
-            ? 1.0 / controller!.value.aspectRatio
-            : controller!.value.aspectRatio;
-        return Container(
-          color: Colors.black,
-          child: Center(
-            child: AspectRatio(
-              aspectRatio: aspect,
-              child: CameraPreview(controller!),
+        return ClipRect(
+          child: SizedBox(
+            width: double.infinity,
+            height: double.infinity,
+            child: FittedBox(
+              fit: BoxFit.cover,
+              child: SizedBox(
+                width: isPortrait ? 100 : 100 * controller!.value.aspectRatio,
+                height: isPortrait ? 100 * controller!.value.aspectRatio : 100,
+                child: CameraPreview(controller!),
+              ),
             ),
           ),
         );
