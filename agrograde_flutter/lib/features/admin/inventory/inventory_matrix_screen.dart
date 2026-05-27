@@ -671,13 +671,8 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
           child: Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
+                child: OutlinedButton(
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, size: 18),
-                  label: const Text(
-                    'Cancel',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.forest,
                     side: const BorderSide(color: AppColors.forest),
@@ -686,16 +681,26 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
+                  child: const Text(
+                    'Cancel',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
                 ),
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: ElevatedButton.icon(
+                child: ElevatedButton(
                   onPressed: _loading ? null : _submit,
-                  icon: _loading
-                      ? const SizedBox.shrink()
-                      : const Icon(Icons.save_rounded, size: 18),
-                  label: _loading
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.forest,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    elevation: 0,
+                  ),
+                  child: _loading
                       ? const SizedBox(
                           width: 20,
                           height: 20,
@@ -711,15 +716,6 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
                             fontSize: 16,
                           ),
                         ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.forest,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    elevation: 0,
-                  ),
                 ),
               ),
             ],
@@ -998,13 +994,8 @@ class _InlineSupplierFormDialogState
         child: Row(
           children: [
             Expanded(
-              child: OutlinedButton.icon(
+              child: OutlinedButton(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close, size: 18),
-                label: const Text(
-                  'Cancel',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.forest,
                   side: const BorderSide(color: AppColors.forest),
@@ -1013,16 +1004,26 @@ class _InlineSupplierFormDialogState
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
               ),
             ),
             const SizedBox(width: 16),
             Expanded(
-              child: ElevatedButton.icon(
+              child: ElevatedButton(
                 onPressed: _loading ? null : _submit,
-                icon: _loading
-                    ? const SizedBox.shrink()
-                    : const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: _loading
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.forest,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  elevation: 0,
+                ),
+                child: _loading
                     ? const SizedBox(
                         width: 20,
                         height: 20,
@@ -1038,15 +1039,6 @@ class _InlineSupplierFormDialogState
                           fontSize: 16,
                         ),
                       ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.forest,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  elevation: 0,
-                ),
               ),
             ),
           ],

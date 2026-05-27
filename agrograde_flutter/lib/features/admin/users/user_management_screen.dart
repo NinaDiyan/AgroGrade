@@ -120,55 +120,39 @@ class UserManagementScreen extends ConsumerWidget {
 InputDecoration _buildDialogFieldDecoration({
   required String label,
   required String placeholder,
+  IconData? prefixIcon,
 }) {
   return InputDecoration(
     labelText: label,
     hintText: placeholder,
     labelStyle: const TextStyle(color: AppColors.adminTextMuted, fontSize: 13),
     hintStyle: const TextStyle(color: AppColors.adminTextFaint, fontSize: 14),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     floatingLabelBehavior: FloatingLabelBehavior.always,
+    filled: true,
+    fillColor: const Color(0xFFF9FAFB),
+    prefixIcon: prefixIcon != null
+        ? Icon(prefixIcon, color: AppColors.forest.withOpacity(0.8), size: 20)
+        : null,
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       borderSide: const BorderSide(color: AppColors.adminBorder),
     ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       borderSide: const BorderSide(color: AppColors.adminBorder),
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10),
-      borderSide: const BorderSide(color: AppColors.forest, width: 1.5),
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.forest, width: 2),
     ),
     errorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       borderSide: const BorderSide(color: AppColors.error),
     ),
     focusedErrorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10),
-      borderSide: const BorderSide(color: AppColors.error, width: 1.5),
-    ),
-  );
-}
-
-Widget _buildFormRow({required IconData icon, required Widget child}) {
-  return Padding(
-    padding: const EdgeInsets.only(bottom: 18),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: const Color(0xFFE8F0EE),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, color: const Color(0xFF1A3C34), size: 20),
-        ),
-        const SizedBox(width: 14),
-        Expanded(child: child),
-      ],
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.error, width: 2),
     ),
   );
 }
@@ -647,69 +631,63 @@ class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 8),
-              _buildFormRow(
-                icon: Icons.person_rounded,
-                child: TextFormField(
-                  controller: _nameCtrl,
-                  decoration: _buildDialogFieldDecoration(
-                    label: 'Username *',
-                    placeholder: 'Enter username',
-                  ),
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.adminText,
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty)
-                      return 'Please enter username';
-                    return null;
-                  },
+              TextFormField(
+                controller: _nameCtrl,
+                decoration: _buildDialogFieldDecoration(
+                  label: 'Username *',
+                  placeholder: 'Enter username',
+                  prefixIcon: Icons.person_rounded,
+                ),
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.adminText,
+                ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Please enter username';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 18),
+              TextFormField(
+                initialValue: widget.user.email,
+                enabled: false,
+                decoration: _buildDialogFieldDecoration(
+                  label: 'Email Address',
+                  placeholder: '',
+                  prefixIcon: Icons.email,
+                ),
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.adminTextMuted,
                 ),
               ),
-              _buildFormRow(
-                icon: Icons.email,
-                child: TextFormField(
-                  initialValue: widget.user.email,
-                  enabled: false,
-                  decoration: _buildDialogFieldDecoration(
-                    label: 'Email Address',
-                    placeholder: '',
-                  ),
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.adminTextMuted,
-                  ),
+              const SizedBox(height: 18),
+              DropdownButtonFormField<UserRole>(
+                value: _selectedRole,
+                decoration: _buildDialogFieldDecoration(
+                  label: 'System Role *',
+                  placeholder: 'Select role',
+                  prefixIcon: Icons.security,
                 ),
-              ),
-              _buildFormRow(
-                icon: Icons.security,
-                child: DropdownButtonFormField<UserRole>(
-                  value: _selectedRole,
-                  decoration: _buildDialogFieldDecoration(
-                    label: 'System Role *',
-                    placeholder: 'Select role',
-                  ),
-                  dropdownColor: Colors.white,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.adminText,
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: UserRole.admin,
-                      child: Text('Admin'),
-                    ),
-                    DropdownMenuItem(
-                      value: UserRole.staff,
-                      child: Text('Staff'),
-                    ),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) setState(() => _selectedRole = val);
-                  },
+                dropdownColor: Colors.white,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.adminText,
                 ),
+                items: const [
+                  DropdownMenuItem(
+                    value: UserRole.admin,
+                    child: Text('Admin'),
+                  ),
+                  DropdownMenuItem(
+                    value: UserRole.staff,
+                    child: Text('Staff'),
+                  ),
+                ],
+                onChanged: (val) {
+                  if (val != null) setState(() => _selectedRole = val);
+                },
               ),
-
-              const SizedBox(height: 4),
-
-              // Status Toggle Card
+              const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -764,13 +742,8 @@ class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
         child: Row(
           children: [
             Expanded(
-              child: OutlinedButton.icon(
+              child: OutlinedButton(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close, size: 18),
-                label: const Text(
-                  'Cancel',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.forest,
                   side: const BorderSide(color: AppColors.forest),
@@ -779,16 +752,26 @@ class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
               ),
             ),
             const SizedBox(width: 16),
             Expanded(
-              child: ElevatedButton.icon(
+              child: ElevatedButton(
                 onPressed: _loading ? null : _submit,
-                icon: _loading
-                    ? const SizedBox.shrink()
-                    : const Icon(Icons.save_rounded, size: 18),
-                label: _loading
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.forest,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  elevation: 0,
+                ),
+                child: _loading
                     ? const SizedBox(
                         width: 20,
                         height: 20,
@@ -804,15 +787,6 @@ class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
                           fontSize: 16,
                         ),
                       ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.forest,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  elevation: 0,
-                ),
               ),
             ),
           ],
@@ -964,98 +938,95 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 8),
-              _buildFormRow(
-                icon: Icons.person_rounded,
-                child: TextFormField(
-                  controller: _name,
-                  decoration: _buildDialogFieldDecoration(
-                    label: 'Username *',
-                    placeholder: 'Enter username',
-                  ),
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.adminText,
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty)
-                      return 'Please enter username';
-                    return null;
-                  },
+              TextFormField(
+                controller: _name,
+                decoration: _buildDialogFieldDecoration(
+                  label: 'Username *',
+                  placeholder: 'Enter username',
+                  prefixIcon: Icons.person_rounded,
                 ),
-              ),
-              _buildFormRow(
-                icon: Icons.email,
-                child: TextFormField(
-                  controller: _email,
-                  decoration: _buildDialogFieldDecoration(
-                    label: 'Email Address *',
-                    placeholder: 'Enter email address',
-                  ),
-                  keyboardType: TextInputType.emailAddress,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.adminText,
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty)
-                      return 'Please enter email';
-                    final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
-                    if (!regex.hasMatch(val.trim()))
-                      return 'Please enter a valid email';
-                    return null;
-                  },
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.adminText,
                 ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Please enter username';
+                  }
+                  return null;
+                },
               ),
-              _buildFormRow(
-                icon: Icons.lock_rounded,
-                child: TextFormField(
-                  controller: _pass,
-                  obscureText: true,
-                  decoration: _buildDialogFieldDecoration(
-                    label: 'Password *',
-                    placeholder: 'Minimum 6 characters',
-                  ),
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.adminText,
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty)
-                      return 'Please enter password';
-                    if (val.trim().length < 6)
-                      return 'Password must be at least 6 characters';
-                    return null;
-                  },
+              const SizedBox(height: 18),
+              TextFormField(
+                controller: _email,
+                decoration: _buildDialogFieldDecoration(
+                  label: 'Email Address *',
+                  placeholder: 'Enter email address',
+                  prefixIcon: Icons.email,
                 ),
-              ),
-              _buildFormRow(
-                icon: Icons.security,
-                child: DropdownButtonFormField<UserRole>(
-                  value: _selectedRole,
-                  decoration: _buildDialogFieldDecoration(
-                    label: 'System Role *',
-                    placeholder: 'Select role',
-                  ),
-                  dropdownColor: Colors.white,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.adminText,
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: UserRole.admin,
-                      child: Text('Admin'),
-                    ),
-                    DropdownMenuItem(
-                      value: UserRole.staff,
-                      child: Text('Staff'),
-                    ),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) setState(() => _selectedRole = val);
-                  },
+                keyboardType: TextInputType.emailAddress,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.adminText,
                 ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Please enter email';
+                  }
+                  final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
+                  if (!regex.hasMatch(val.trim())) {
+                    return 'Please enter a valid email';
+                  }
+                  return null;
+                },
               ),
-
-              const SizedBox(height: 4),
-
-              // Status Toggle Card
+              const SizedBox(height: 18),
+              TextFormField(
+                controller: _pass,
+                obscureText: true,
+                decoration: _buildDialogFieldDecoration(
+                  label: 'Password *',
+                  placeholder: 'Minimum 6 characters',
+                  prefixIcon: Icons.lock_rounded,
+                ),
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.adminText,
+                ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Please enter password';
+                  }
+                  if (val.trim().length < 6) {
+                    return 'Password must be at least 6 characters';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 18),
+              DropdownButtonFormField<UserRole>(
+                value: _selectedRole,
+                decoration: _buildDialogFieldDecoration(
+                  label: 'System Role *',
+                  placeholder: 'Select role',
+                  prefixIcon: Icons.security,
+                ),
+                dropdownColor: Colors.white,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.adminText,
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: UserRole.admin,
+                    child: Text('Admin'),
+                  ),
+                  DropdownMenuItem(
+                    value: UserRole.staff,
+                    child: Text('Staff'),
+                  ),
+                ],
+                onChanged: (val) {
+                  if (val != null) setState(() => _selectedRole = val);
+                },
+              ),
+              const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -1110,13 +1081,8 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
         child: Row(
           children: [
             Expanded(
-              child: OutlinedButton.icon(
+              child: OutlinedButton(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close, size: 18),
-                label: const Text(
-                  'Cancel',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.forest,
                   side: const BorderSide(color: AppColors.forest),
@@ -1125,16 +1091,26 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
               ),
             ),
             const SizedBox(width: 16),
             Expanded(
-              child: ElevatedButton.icon(
+              child: ElevatedButton(
                 onPressed: _loading ? null : _submit,
-                icon: _loading
-                    ? const SizedBox.shrink()
-                    : const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: _loading
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.forest,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  elevation: 0,
+                ),
+                child: _loading
                     ? const SizedBox(
                         width: 20,
                         height: 20,
@@ -1150,15 +1126,6 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
                           fontSize: 16,
                         ),
                       ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.forest,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  elevation: 0,
-                ),
               ),
             ),
           ],
