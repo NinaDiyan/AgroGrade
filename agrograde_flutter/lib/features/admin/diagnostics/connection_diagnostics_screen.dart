@@ -87,7 +87,7 @@ class _ConnectionDiagnosticsScreenState extends State<ConnectionDiagnosticsScree
           .collection('app_config')
           .limit(1)
           .get(const GetOptions(source: Source.serverAndCache))
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 15));
       
       final latency = DateTime.now().difference(start).inMilliseconds;
       _isFirestoreCached = snap.metadata.isFromCache;

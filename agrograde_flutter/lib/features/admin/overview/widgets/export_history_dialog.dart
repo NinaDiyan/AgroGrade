@@ -46,8 +46,9 @@ class ExportHistoryDialog extends ConsumerWidget {
           ),
         ],
       ),
-      content: SizedBox(
-        width: 580,
+      content: Container(
+        width: double.maxFinite,
+        constraints: const BoxConstraints(maxWidth: 580),
         height: 450,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -94,6 +95,8 @@ class ExportHistoryDialog extends ConsumerWidget {
                     );
                   }
 
+                  final isMobile = MediaQuery.of(context).size.width < 600;
+
                   return ListView.separated(
                     itemCount: historyList.length,
                     separatorBuilder: (context, index) => const Divider(height: 1, color: AppColors.adminBorder),
@@ -136,6 +139,101 @@ class ExportHistoryDialog extends ConsumerWidget {
                           iconColor = const Color(0xFF0369A1);
                           iconBgColor = const Color(0xFFE0F2FE);
                           break;
+                      }
+
+                      if (isMobile) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: iconBgColor,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Icon(
+                                      iconData,
+                                      color: iconColor,
+                                      size: 24,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          fileName,
+                                          style: AppTextStyles.bodyMedium.copyWith(
+                                            color: AppColors.adminText,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '$dateStr  •  $recordsCount records',
+                                          style: AppTextStyles.bodySmall.copyWith(
+                                            color: AppColors.adminTextMuted,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  if (format.toLowerCase() == 'pdf') ...[
+                                    TextButton.icon(
+                                      icon: const Icon(Icons.visibility_rounded, size: 16),
+                                      label: const Text('Preview'),
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: AppColors.forest,
+                                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                                      ),
+                                      onPressed: () {
+                                        _previewReport(context, fileData);
+                                      },
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
+                                  TextButton.icon(
+                                    icon: const Icon(Icons.download_rounded, size: 16),
+                                    label: const Text('Download'),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: AppColors.adminText,
+                                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                                    ),
+                                    onPressed: () {
+                                      _downloadReport(context, format, fileName, fileData);
+                                    },
+                                  ),
+                                  const SizedBox(width: 8),
+                                  TextButton.icon(
+                                    icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                                    label: const Text('Delete'),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: AppColors.error,
+                                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                                    ),
+                                    onPressed: () {
+                                      _confirmDelete(context, id);
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
                       }
 
                       return Padding(

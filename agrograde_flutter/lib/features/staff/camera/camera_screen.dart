@@ -752,19 +752,45 @@ class _ResultSheet extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Positioned(
-        bottom: 0, left: 0, right: 0,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: const Color(0xFFE5E7EB), borderRadius: BorderRadius.circular(2))),
+  Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isWide = screenWidth > 600;
+
+    return Positioned(
+      bottom: isWide ? 24 : 0,
+      left: isWide ? (screenWidth - 480) / 2 : 0,
+      right: isWide ? (screenWidth - 480) / 2 : 0,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(24, 20, 24, isWide ? 24 : 40),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: isWide
+              ? BorderRadius.circular(24)
+              : const BorderRadius.vertical(top: Radius.circular(28)),
+          boxShadow: isWide
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.12),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  )
+                ]
+              : null,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!isWide) ...[
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE5E7EB),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
               const SizedBox(height: 20),
+            ],
 
               if (imagePath != null && imagePath!.isNotEmpty) ...[
                 Center(
@@ -914,6 +940,7 @@ class _ResultSheet extends StatelessWidget {
           ),
         ),
       );
+  }
 }
 
 

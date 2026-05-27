@@ -397,27 +397,33 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
       title: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _isEditing ? 'Edit Inventory Item' : 'Add Inventory Item',
-                style: AppTextStyles.titleLarge.copyWith(
-                  color: AppColors.adminText,
-                  fontWeight: FontWeight.bold,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _isEditing ? 'Edit Inventory Item' : 'Add Inventory Item',
+                  style: AppTextStyles.titleLarge.copyWith(
+                    color: AppColors.adminText,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                _isEditing
-                    ? 'Update stock quantity and details'
-                    : 'Add a new fruit inventory item to the matrix',
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: AppColors.adminTextMuted,
+                const SizedBox(height: 2),
+                Text(
+                  _isEditing
+                      ? 'Update stock quantity and details'
+                      : 'Add a new fruit inventory item to the matrix',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.adminTextMuted,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
+          const SizedBox(width: 8),
           IconButton(
             onPressed: () => Navigator.pop(context),
             icon: const Icon(
@@ -428,8 +434,9 @@ class _InventoryFormDialogState extends ConsumerState<_InventoryFormDialog> {
           ),
         ],
       ),
-      content: SizedBox(
-        width: 440,
+      content: Container(
+        width: double.maxFinite,
+        constraints: const BoxConstraints(maxWidth: 440),
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(

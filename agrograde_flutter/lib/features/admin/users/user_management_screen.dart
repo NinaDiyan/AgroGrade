@@ -572,44 +572,52 @@ class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
     title: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(
-                color: AppColors.forest,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.manage_accounts_rounded,
-                color: Colors.white,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Edit User Account',
-                  style: TextStyle(
-                    color: AppColors.adminText,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
+        Expanded(
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: AppColors.forest,
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Update user role and status details',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: AppColors.adminTextMuted,
-                  ),
+                child: const Icon(
+                  Icons.manage_accounts_rounded,
+                  color: Colors.white,
+                  size: 22,
                 ),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Edit User Account',
+                      style: TextStyle(
+                        color: AppColors.adminText,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Update user role and status details',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.adminTextMuted,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
+        const SizedBox(width: 8),
         InkWell(
           onTap: () => Navigator.pop(context),
           borderRadius: BorderRadius.circular(8),
@@ -629,8 +637,9 @@ class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
         ),
       ],
     ),
-    content: SizedBox(
-      width: 420,
+    content: Container(
+      width: double.maxFinite,
+      constraints: const BoxConstraints(maxWidth: 420),
       child: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -884,40 +893,48 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
     title: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(
-                color: AppColors.forest,
-                shape: BoxShape.circle,
+        Expanded(
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: AppColors.forest,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.group_add, color: Colors.white, size: 22),
               ),
-              child: const Icon(Icons.group_add, color: Colors.white, size: 22),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Add User Account',
-                  style: TextStyle(
-                    color: AppColors.adminText,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Add User Account',
+                      style: TextStyle(
+                        color: AppColors.adminText,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Create a new system user profile',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.adminTextMuted,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Create a new system user profile',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: AppColors.adminTextMuted,
-                  ),
-                ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
+        const SizedBox(width: 8),
         InkWell(
           onTap: () => Navigator.pop(context),
           borderRadius: BorderRadius.circular(8),
@@ -937,8 +954,9 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
         ),
       ],
     ),
-    content: SizedBox(
-      width: 420,
+    content: Container(
+      width: double.maxFinite,
+      constraints: const BoxConstraints(maxWidth: 420),
       child: Form(
         key: _formKey,
         child: SingleChildScrollView(

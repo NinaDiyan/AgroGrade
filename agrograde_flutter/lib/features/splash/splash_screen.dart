@@ -21,7 +21,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 500),
     );
 
     _fadeAnimation = CurvedAnimation(
@@ -33,8 +33,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
     _animController.forward();
 
     // Hold and then fade-out before redirecting
-    Timer(const Duration(milliseconds: 2000), () async {
+    Timer(const Duration(milliseconds: 800), () async {
       if (!mounted) return;
+      _animController.duration = const Duration(milliseconds: 300);
       await _animController.reverse();
       if (!mounted) return;
 
