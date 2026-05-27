@@ -30,6 +30,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
   late final AnimationController _scanAnim;
   bool _showResult = false;
   bool _isAnalysing = false;
+  bool _isSaving = false;
   FruitClassification? _result;
   String? _capturedImagePath;
   final _picker = ImagePicker();
@@ -241,7 +242,9 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
   }
 
   Future<void> _saveResult() async {
-    if (_result == null) return;
+    if (_result == null || _isSaving) return;
+
+    setState(() => _isSaving = true);
 
     final user = ref.read(currentUserProvider);
     final staffId = user?.uid ?? 'mock_staff_uid';
@@ -291,6 +294,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
           ),
         );
         setState(() {
+          _isSaving = false;
           _showResult = false;
           _result = null;
           _capturedImagePath = null;
@@ -300,6 +304,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
     } catch (e) {
       debugPrint('[CameraScreen] Error saving inspection: $e');
       if (mounted) {
+        setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to save inspection: ${e.toString()}', style: const TextStyle(color: Colors.white)),
@@ -536,7 +541,12 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
             _ResultSheet(
               result: _result!,
               imagePath: _capturedImagePath,
-              onClose: () => setState(() { _showResult = false; _result = null; }),
+              isSaving: _isSaving,
+              onClose: () {
+                if (!_isSaving) {
+                  setState(() { _showResult = false; _result = null; });
+                }
+              },
               onSave: _saveResult,
             ),
         ],
@@ -730,9 +740,16 @@ class _Corner extends StatelessWidget {
 class _ResultSheet extends StatelessWidget {
   final FruitClassification result;
   final String? imagePath;
+  final bool isSaving;
   final VoidCallback onClose;
   final VoidCallback onSave;
-  const _ResultSheet({required this.result, this.imagePath, required this.onClose, required this.onSave});
+  const _ResultSheet({
+    required this.result,
+    this.imagePath,
+    required this.isSaving,
+    required this.onClose,
+    required this.onSave,
+  });
 
   @override
   Widget build(BuildContext context) => Positioned(
@@ -861,7 +878,7 @@ class _ResultSheet extends StatelessWidget {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: onClose,
+                      onPressed: isSaving ? null : onClose,
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: AppColors.border),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -873,13 +890,22 @@ class _ResultSheet extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: onSave,
+                      onPressed: isSaving ? null : onSave,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.forest,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      child: Text('Save', style: AppTextStyles.titleMedium.copyWith(color: AppColors.mint)),
+                      child: isSaving
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(AppColors.mint),
+                              ),
+                            )
+                          : Text('Save', style: AppTextStyles.titleMedium.copyWith(color: AppColors.mint)),
                     ),
                   ),
                 ],
