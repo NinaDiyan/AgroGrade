@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-enum InspectionStatus { good, minorDefect, defective, rejected }
+enum InspectionStatus { good, ripe, unripe, rotten }
 enum FruitGrade { aPlus, a, b, c, defective }
 
 class InspectionModel {
@@ -30,15 +30,32 @@ class InspectionModel {
     required this.timestamp,
   });
 
-  static InspectionStatus _statusFromString(String? s) {
-    switch (s) {
-      case 'Good':        return InspectionStatus.good;
-      case 'Minor Defect': return InspectionStatus.minorDefect;
-      case 'Defective':   return InspectionStatus.defective;
-      case 'Rejected':    return InspectionStatus.rejected;
-      default:            return InspectionStatus.good;
+  static InspectionStatus statusFromString(String? s) {
+    final str = (s ?? '').trim().toLowerCase();
+    switch (str) {
+      case 'good':
+      case 'elok':
+        return InspectionStatus.good;
+      case 'ripe':
+      case 'matang':
+      case 'matang & elok':
+        return InspectionStatus.ripe;
+      case 'unripe':
+      case 'belum matang':
+      case 'belum_matang':
+      case 'minor defect':
+        return InspectionStatus.unripe;
+      case 'rotten':
+      case 'rosak':
+      case 'defective':
+      case 'rejected':
+        return InspectionStatus.rotten;
+      default:
+        return InspectionStatus.good;
     }
   }
+
+  static InspectionStatus _statusFromString(String? s) => statusFromString(s);
 
   static FruitGrade _gradeFromString(String? g) {
     switch (g) {
@@ -46,6 +63,8 @@ class InspectionModel {
       case 'A':   return FruitGrade.a;
       case 'B':   return FruitGrade.b;
       case 'C':   return FruitGrade.c;
+      case 'D':
+      case 'Defective': return FruitGrade.defective;
       default:    return FruitGrade.defective;
     }
   }
@@ -80,14 +99,14 @@ class InspectionModel {
         'timestamp': Timestamp.fromDate(timestamp),
       };
 
-  bool get isGood => status == InspectionStatus.good;
+  bool get isGood => status != InspectionStatus.rotten;
 
   String get statusLabel {
     switch (status) {
-      case InspectionStatus.good:        return 'Good';
-      case InspectionStatus.minorDefect: return 'Minor Defect';
-      case InspectionStatus.defective:   return 'Defective';
-      case InspectionStatus.rejected:    return 'Rejected';
+      case InspectionStatus.good:   return 'Elok';
+      case InspectionStatus.ripe:   return 'Matang';
+      case InspectionStatus.unripe: return 'Belum Matang';
+      case InspectionStatus.rotten: return 'Rosak';
     }
   }
 
@@ -97,7 +116,7 @@ class InspectionModel {
       case FruitGrade.a:        return 'A';
       case FruitGrade.b:        return 'B';
       case FruitGrade.c:        return 'C';
-      case FruitGrade.defective: return 'Defective';
+      case FruitGrade.defective: return 'D';
     }
   }
 }

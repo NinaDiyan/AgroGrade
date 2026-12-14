@@ -17,6 +17,7 @@ import 'package:agrograde/features/admin/inventory/inventory_matrix_screen.dart'
 import 'package:agrograde/features/admin/users/user_management_screen.dart';
 import 'package:agrograde/features/admin/settings/system_settings_screen.dart';
 import 'package:agrograde/features/admin/diagnostics/connection_diagnostics_screen.dart';
+import 'package:agrograde/features/admin/quotation/quotation_generator_screen.dart';
 
 // Named routes
 class AppRoutes {
@@ -33,6 +34,7 @@ class AppRoutes {
   static const adminUsers      = '/admin/users';
   static const adminSettings   = '/admin/settings';
   static const adminDiagnostics = '/admin/diagnostics';
+  static const adminQuotation  = '/admin/quotation';
 }
 
 // Helper to wrap pages with custom slide-and-fade transitions for tabs
@@ -224,6 +226,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) => slideTransitionPage<void>(
               key: state.pageKey,
               child: const ConnectionDiagnosticsScreen(),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.adminQuotation,
+            pageBuilder: (context, state) => slideTransitionPage<void>(
+              key: state.pageKey,
+              child: const QuotationGeneratorScreen(),
             ),
           ),
         ],

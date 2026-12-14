@@ -9,6 +9,7 @@ class SystemSettings {
   final bool autoGrading;
   final bool offlineMode;
   final double confidenceThreshold;
+  final String language;
 
   const SystemSettings({
     this.lowThreshold = 300,
@@ -17,11 +18,10 @@ class SystemSettings {
     this.autoGrading = true,
     this.offlineMode = false,
     this.confidenceThreshold = 85.0,
+    this.language = 'en',
   });
 
-  factory SystemSettings.fromFirestore(DocumentSnapshot doc) {
-    if (!doc.exists) return const SystemSettings();
-    final d = doc.data() as Map<String, dynamic>? ?? {};
+  factory SystemSettings.fromMap(Map<String, dynamic> d) {
     return SystemSettings(
       lowThreshold: (d['lowThreshold'] ?? 300) as int,
       criticalThreshold: (d['criticalThreshold'] ?? 100) as int,
@@ -29,7 +29,14 @@ class SystemSettings {
       autoGrading: (d['autoGrading'] ?? true) as bool,
       offlineMode: (d['offlineMode'] ?? false) as bool,
       confidenceThreshold: ((d['confidenceThreshold'] ?? 85.0) as num).toDouble(),
+      language: (d['language'] ?? 'en') as String,
     );
+  }
+
+  factory SystemSettings.fromFirestore(DocumentSnapshot doc) {
+    if (!doc.exists) return const SystemSettings();
+    final d = doc.data() as Map<String, dynamic>? ?? {};
+    return SystemSettings.fromMap(d);
   }
 
   Map<String, dynamic> toMap() => {
@@ -39,6 +46,7 @@ class SystemSettings {
         'autoGrading': autoGrading,
         'offlineMode': offlineMode,
         'confidenceThreshold': confidenceThreshold,
+        'language': language,
       };
 }
 

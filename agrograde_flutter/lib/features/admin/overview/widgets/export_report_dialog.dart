@@ -9,6 +9,7 @@ import 'package:syncfusion_flutter_xlsio/xlsio.dart' as xlsio;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/localization/translations.dart';
 import '../../../../shared/models/inspection_model.dart';
 import '../../../../core/providers/inspection_providers.dart';
 import '../../../../core/providers/supplier_providers.dart';
@@ -34,6 +35,7 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
     final inspectionsAsync = ref.watch(allInspectionsProvider);
     final suppliersAsync = ref.watch(suppliersProvider);
     final staffAsync = ref.watch(staffListProvider);
+    final t = ref.watch(translationsProvider);
 
     final inspections = inspectionsAsync.value ?? [];
     final suppliers = suppliersAsync.value ?? [];
@@ -93,32 +95,33 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
       return true;
     }).toList();
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AlertDialog(
       titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
       contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
       actionsPadding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      backgroundColor: AppColors.white,
+      backgroundColor: isDark ? const Color(0xFF14241B) : AppColors.white,
       title: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: AppColors.mintLight,
+              color: isDark ? const Color(0xFF1A2E24) : AppColors.mintLight,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.analytics_outlined,
-              color: AppColors.forest,
+              color: isDark ? AppColors.mint : AppColors.forest,
               size: 22,
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Custom Export Report',
+              t.pick('Custom Export Report', 'Eksport Laporan Tersuai'),
               style: AppTextStyles.titleLarge.copyWith(
-                color: AppColors.adminText,
+                color: isDark ? Colors.white : AppColors.adminText,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -133,16 +136,21 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Configure the parameters below to generate and export your report.',
-                style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted),
+                t.pick(
+                  'Configure the parameters below to generate and export your report.',
+                  'Tetapkan parameter di bawah untuk menjana dan mengeksport laporan anda.',
+                ),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                ),
               ),
               const SizedBox(height: 18),
 
               // Date Range Picker Field
               Text(
-                'Date Range',
+                t.pick('Date Range', 'Julat Tarikh'),
                 style: AppTextStyles.labelSmall.copyWith(
-                  color: AppColors.adminTextMuted,
+                  color: isDark ? Colors.white70 : AppColors.adminTextMuted,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -158,11 +166,11 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
                     builder: (context, child) {
                       return Theme(
                         data: Theme.of(context).copyWith(
-                          colorScheme: const ColorScheme.light(
-                            primary: AppColors.forest,
-                            onPrimary: Colors.white,
-                            surface: Colors.white,
-                            onSurface: AppColors.adminText,
+                          colorScheme: ColorScheme.light(
+                            primary: isDark ? AppColors.mint : AppColors.forest,
+                            onPrimary: isDark ? AppColors.forestDark : Colors.white,
+                            surface: isDark ? const Color(0xFF14241B) : Colors.white,
+                            onSurface: isDark ? Colors.white : AppColors.adminText,
                           ),
                         ),
                         child: child!,
@@ -179,24 +187,28 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
-                    color: AppColors.adminBg,
-                    border: Border.all(color: AppColors.adminBorder),
+                    color: isDark ? const Color(0xFF17291F) : AppColors.adminBg,
+                    border: Border.all(
+                      color: isDark ? AppColors.mint.withOpacity(0.2) : AppColors.adminBorder,
+                    ),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.calendar_today_rounded,
                         size: 16,
-                        color: AppColors.forest,
+                        color: isDark ? AppColors.mint : AppColors.forest,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           _selectedDateRange == null
-                              ? 'All Time (No Date Filter)'
+                              ? t.pick('All Time (No Date Filter)', 'Sepanjang Masa (Tiada Tapisan Tarikh)')
                               : '${DateFormat('MMM dd, yyyy').format(_selectedDateRange!.start)} - ${DateFormat('MMM dd, yyyy').format(_selectedDateRange!.end)}',
-                          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: isDark ? Colors.white : AppColors.adminText,
+                          ),
                         ),
                       ),
                       if (_selectedDateRange != null)
@@ -207,16 +219,16 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
                               _selectedDateRange = null;
                             });
                           },
-                          child: const Icon(
+                          child: Icon(
                             Icons.cancel_rounded,
                             size: 18,
-                            color: AppColors.adminTextFaint,
+                            color: isDark ? Colors.white60 : AppColors.adminTextFaint,
                           ),
                         )
                       else
-                        const Icon(
+                        Icon(
                           Icons.arrow_drop_down_rounded,
-                          color: AppColors.adminTextMuted,
+                          color: isDark ? Colors.white60 : AppColors.adminTextMuted,
                         ),
                     ],
                   ),
@@ -226,9 +238,9 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
 
               // Fruit Dropdown
               Text(
-                'Fruit Type',
+                t.pick('Fruit Type', 'Jenis Buah'),
                 style: AppTextStyles.labelSmall.copyWith(
-                  color: AppColors.adminTextMuted,
+                  color: isDark ? Colors.white70 : AppColors.adminTextMuted,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -236,29 +248,34 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
               DropdownButtonFormField<String>(
                 initialValue: _selectedFruit ?? 'All Fruits',
                 isExpanded: true,
-                dropdownColor: AppColors.white,
-                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                dropdownColor: isDark ? const Color(0xFF14241B) : AppColors.white,
+                style: AppTextStyles.bodyMedium.copyWith(color: isDark ? Colors.white : AppColors.adminText),
                 decoration: InputDecoration(
-                  fillColor: AppColors.adminBg,
+                  fillColor: isDark ? const Color(0xFF17291F) : AppColors.adminBg,
                   filled: true,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: AppColors.adminBorder),
+                    borderSide: BorderSide(
+                      color: isDark ? AppColors.mint.withOpacity(0.2) : AppColors.adminBorder,
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: AppColors.forest, width: 1.5),
+                    borderSide: BorderSide(
+                      color: isDark ? AppColors.mint : AppColors.forest,
+                      width: 1.5,
+                    ),
                   ),
                 ),
                 items: [
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: 'All Fruits',
-                    child: Text('All Fruits'),
+                    child: Text(t.pick('All Fruits', 'Semua Buah'), style: TextStyle(color: isDark ? Colors.white : AppColors.adminText)),
                   ),
                   ...uniqueFruits.map((f) => DropdownMenuItem(
                         value: f,
-                        child: Text(f),
+                        child: Text(f, style: TextStyle(color: isDark ? Colors.white : AppColors.adminText)),
                       )),
                 ],
                 onChanged: (val) {
@@ -272,9 +289,9 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
 
               // Supplier Dropdown
               Text(
-                'Supplier',
+                t.supplier,
                 style: AppTextStyles.labelSmall.copyWith(
-                  color: AppColors.adminTextMuted,
+                  color: isDark ? Colors.white70 : AppColors.adminTextMuted,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -282,29 +299,34 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
               DropdownButtonFormField<String>(
                 initialValue: _selectedSupplierId ?? 'All Suppliers',
                 isExpanded: true,
-                dropdownColor: AppColors.white,
-                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                dropdownColor: isDark ? const Color(0xFF14241B) : AppColors.white,
+                style: AppTextStyles.bodyMedium.copyWith(color: isDark ? Colors.white : AppColors.adminText),
                 decoration: InputDecoration(
-                  fillColor: AppColors.adminBg,
+                  fillColor: isDark ? const Color(0xFF17291F) : AppColors.adminBg,
                   filled: true,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: AppColors.adminBorder),
+                    borderSide: BorderSide(
+                      color: isDark ? AppColors.mint.withOpacity(0.2) : AppColors.adminBorder,
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: AppColors.forest, width: 1.5),
+                    borderSide: BorderSide(
+                      color: isDark ? AppColors.mint : AppColors.forest,
+                      width: 1.5,
+                    ),
                   ),
                 ),
                 items: [
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: 'All Suppliers',
-                    child: Text('All Suppliers'),
+                    child: Text(t.pick('All Suppliers', 'Semua Pembekal'), style: TextStyle(color: isDark ? Colors.white : AppColors.adminText)),
                   ),
                   ...suppliers.map((s) => DropdownMenuItem(
                         value: s.id,
-                        child: Text(s.name),
+                        child: Text(s.name, style: TextStyle(color: isDark ? Colors.white : AppColors.adminText)),
                       )),
                 ],
                 onChanged: (val) {
@@ -318,9 +340,9 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
 
               // Staff (Inspector) Dropdown
               Text(
-                'Inspector (Staff)',
+                t.pick('Inspector (Staff)', 'Pemeriksa (Staf)'),
                 style: AppTextStyles.labelSmall.copyWith(
-                  color: AppColors.adminTextMuted,
+                  color: isDark ? Colors.white70 : AppColors.adminTextMuted,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -328,29 +350,34 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
               DropdownButtonFormField<String>(
                 initialValue: _selectedStaffId ?? 'All Inspectors',
                 isExpanded: true,
-                dropdownColor: AppColors.white,
-                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                dropdownColor: isDark ? const Color(0xFF14241B) : AppColors.white,
+                style: AppTextStyles.bodyMedium.copyWith(color: isDark ? Colors.white : AppColors.adminText),
                 decoration: InputDecoration(
-                  fillColor: AppColors.adminBg,
+                  fillColor: isDark ? const Color(0xFF17291F) : AppColors.adminBg,
                   filled: true,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: AppColors.adminBorder),
+                    borderSide: BorderSide(
+                      color: isDark ? AppColors.mint.withOpacity(0.2) : AppColors.adminBorder,
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: AppColors.forest, width: 1.5),
+                    borderSide: BorderSide(
+                      color: isDark ? AppColors.mint : AppColors.forest,
+                      width: 1.5,
+                    ),
                   ),
                 ),
                 items: [
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: 'All Inspectors',
-                    child: Text('All Inspectors'),
+                    child: Text(t.pick('All Inspectors', 'Semua Pemeriksa'), style: TextStyle(color: isDark ? Colors.white : AppColors.adminText)),
                   ),
                   ...staffList.map((st) => DropdownMenuItem(
                         value: st.uid,
-                        child: Text(st.name),
+                        child: Text(st.name, style: TextStyle(color: isDark ? Colors.white : AppColors.adminText)),
                       )),
                 ],
                 onChanged: (val) {
@@ -364,9 +391,9 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
 
               // Export Format Selector
               Text(
-                'Export Format',
+                t.pick('Export Format', 'Format Eksport'),
                 style: AppTextStyles.labelSmall.copyWith(
-                  color: AppColors.adminTextMuted,
+                  color: isDark ? Colors.white70 : AppColors.adminTextMuted,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -400,21 +427,21 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
                   backgroundColor: WidgetStateProperty.resolveWith<Color?>(
                     (states) {
                       if (states.contains(WidgetState.selected)) {
-                        return AppColors.forest.withValues(alpha: 0.15);
+                        return isDark ? AppColors.mint.withOpacity(0.2) : AppColors.forest.withValues(alpha: 0.15);
                       }
-                      return AppColors.adminBg;
+                      return isDark ? const Color(0xFF17291F) : AppColors.adminBg;
                     },
                   ),
                   foregroundColor: WidgetStateProperty.resolveWith<Color?>(
                     (states) {
                       if (states.contains(WidgetState.selected)) {
-                        return AppColors.forest;
+                        return isDark ? AppColors.mint : AppColors.forest;
                       }
-                      return AppColors.adminText;
+                      return isDark ? Colors.white70 : AppColors.adminText;
                     },
                   ),
                   side: WidgetStateProperty.all(
-                    const BorderSide(color: AppColors.adminBorder),
+                    BorderSide(color: isDark ? AppColors.mint.withOpacity(0.2) : AppColors.adminBorder),
                   ),
                 ),
               ),
@@ -424,23 +451,28 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.mintLight,
-                  border: Border.all(color: AppColors.forest.withValues(alpha: 0.1)),
+                  color: isDark ? const Color(0xFF1A2E24) : AppColors.mintLight,
+                  border: Border.all(
+                    color: isDark ? AppColors.mint.withOpacity(0.25) : AppColors.forest.withValues(alpha: 0.1),
+                  ),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.info_outline_rounded,
-                      color: AppColors.forest,
+                      color: isDark ? AppColors.mint : AppColors.forest,
                       size: 16,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Preview: ${filteredInspections.length} ${filteredInspections.length == 1 ? 'inspection' : 'inspections'} match your criteria.',
+                        t.pick(
+                          'Preview: ${filteredInspections.length} ${filteredInspections.length == 1 ? 'inspection' : 'inspections'} match your criteria.',
+                          'Pratonton: ${filteredInspections.length} pemeriksaan sepadan dengan kriteria anda.',
+                        ),
                         style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.forest,
+                          color: isDark ? AppColors.mint : AppColors.forest,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -456,9 +488,9 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(
-            'Cancel',
+            t.cancel,
             style: TextStyle(
-              color: AppColors.adminTextMuted,
+              color: isDark ? Colors.white70 : AppColors.adminTextMuted,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -466,14 +498,14 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
         ElevatedButton.icon(
           onPressed: filteredInspections.isEmpty ? null : () => _exportData(filteredInspections),
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.forest,
-            foregroundColor: Colors.white,
+            backgroundColor: isDark ? AppColors.mint : AppColors.forest,
+            foregroundColor: isDark ? AppColors.forestDark : Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             minimumSize: Size.zero,
           ),
           icon: const Icon(Icons.download_rounded, size: 16),
-          label: Text('Export ${_selectedFormat.name.toUpperCase()} (${filteredInspections.length})'),
+          label: Text('${t.export} ${_selectedFormat.name.toUpperCase()} (${filteredInspections.length})'),
         ),
       ],
     );
@@ -494,12 +526,11 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
         fileName = 'agrograde_report_$timestampStr.csv';
         final csvBuffer = StringBuffer();
         csvBuffer.writeln(
-            '"Inspection ID","Timestamp","Fruit","Grade","Status","AI Confidence (%)","Supplier","Supplier ID","Inspector","Staff ID"');
+            '"Inspection ID","Timestamp","Fruit","Status","AI Confidence (%)","Supplier","Supplier ID","Inspector","Staff ID"');
         for (final item in items) {
           final id = item.id;
           final dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(item.timestamp);
           final fruit = item.fruit;
-          final grade = item.gradeLabel;
           final status = item.statusLabel;
           final confidence = (item.aiConfidence * 100).toStringAsFixed(1);
           final supplier = item.supplierName.replaceAll('"', '""');
@@ -508,7 +539,7 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
           final staffId = item.staffId;
 
           csvBuffer.writeln(
-              '"$id","$dateStr","$fruit","$grade","$status",$confidence,"$supplier","$supplierId","$staff","$staffId"');
+              '"$id","$dateStr","$fruit","$status",$confidence,"$supplier","$supplierId","$staff","$staffId"');
         }
         final csvString = csvBuffer.toString();
         exportedBytes = utf8.encode(csvString);
@@ -550,6 +581,7 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
     }
 
     if (!mounted) return;
+    final t = ref.read(translationsProvider);
 
     Navigator.pop(context); // Dismiss dialog
 
@@ -558,9 +590,9 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
         content: Text(
           success
               ? (kIsWeb
-                  ? 'Report "$fileName" downloaded successfully!'
-                  : 'Report export sheet opened!')
-              : 'Failed to export report.',
+                  ? t.pick('Report "$fileName" downloaded successfully!', 'Laporan "$fileName" berjaya dimuat turun!')
+                  : t.pick('Report export sheet opened!', 'Helaian eksport laporan dibuka!'))
+              : t.pick('Failed to export report.', 'Gagal mengeksport laporan.'),
         ),
         backgroundColor: success ? AppColors.forest : AppColors.error,
         duration: const Duration(seconds: 4),
@@ -577,7 +609,6 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
       'Inspection ID',
       'Timestamp',
       'Fruit',
-      'Grade',
       'Status',
       'AI Confidence (%)',
       'Supplier',
@@ -600,13 +631,12 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
       sheet.getRangeByIndex(row + 2, 1).setText(item.id);
       sheet.getRangeByIndex(row + 2, 2).setText(dateStr);
       sheet.getRangeByIndex(row + 2, 3).setText(item.fruit);
-      sheet.getRangeByIndex(row + 2, 4).setText(item.gradeLabel);
-      sheet.getRangeByIndex(row + 2, 5).setText(item.statusLabel);
-      sheet.getRangeByIndex(row + 2, 6).setNumber(confidence);
-      sheet.getRangeByIndex(row + 2, 7).setText(item.supplierName);
-      sheet.getRangeByIndex(row + 2, 8).setText(item.supplierId);
-      sheet.getRangeByIndex(row + 2, 9).setText(item.staffName);
-      sheet.getRangeByIndex(row + 2, 10).setText(item.staffId);
+      sheet.getRangeByIndex(row + 2, 4).setText(item.statusLabel);
+      sheet.getRangeByIndex(row + 2, 5).setNumber(confidence);
+      sheet.getRangeByIndex(row + 2, 6).setText(item.supplierName);
+      sheet.getRangeByIndex(row + 2, 7).setText(item.supplierId);
+      sheet.getRangeByIndex(row + 2, 8).setText(item.staffName);
+      sheet.getRangeByIndex(row + 2, 9).setText(item.staffId);
     }
 
     final List<int> bytes = workbook.saveAsStream();
@@ -661,7 +691,6 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
                 'ID',
                 'Date/Time',
                 'Fruit',
-                'Grade',
                 'Status',
                 'AI %',
                 'Supplier',
@@ -672,7 +701,6 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
                   item.id,
                   DateFormat('yyyy-MM-dd HH:mm').format(item.timestamp),
                   item.fruit,
-                  item.gradeLabel,
                   item.statusLabel,
                   '${(item.aiConfidence * 100).toStringAsFixed(1)}%',
                   item.supplierName,
@@ -688,10 +716,9 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
                 1: pw.Alignment.centerLeft,
                 2: pw.Alignment.centerLeft,
                 3: pw.Alignment.center,
-                4: pw.Alignment.center,
-                5: pw.Alignment.centerRight,
+                4: pw.Alignment.centerRight,
+                5: pw.Alignment.centerLeft,
                 6: pw.Alignment.centerLeft,
-                7: pw.Alignment.centerLeft,
               },
             ),
           ];

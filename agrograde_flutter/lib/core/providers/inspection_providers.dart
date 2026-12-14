@@ -13,13 +13,11 @@ final inspectionRepoProvider = Provider<InspectionRepository>((ref) {
   );
 });
 
-// ── Staff: own inspections stream ─────────────────────────────────────────
+// ── Staff: inspections stream (real-time stream synced across staff & admin) ──
 
 final staffInspectionsProvider = StreamProvider<List<InspectionModel>>((ref) {
-  final user = ref.watch(currentUserProvider);
   final repo = ref.read(inspectionRepoProvider);
-  if (user == null) return Stream.value([]);
-  return repo.watchByStaff(user.uid);
+  return repo.watchAll();
 });
 
 // ── Admin: all inspections stream ─────────────────────────────────────────
@@ -29,13 +27,11 @@ final allInspectionsProvider = StreamProvider<List<InspectionModel>>((ref) {
   return repo.watchAll();
 });
 
-// ── Today's KPI counts ───────────────────────────────────────────────────
+// ── Today's KPI counts (Real-time Stream) ─────────────────────────────────
 
-final todayCountsProvider = FutureProvider<Map<String, int>>((ref) {
-  final user = ref.watch(currentUserProvider);
+final todayCountsProvider = StreamProvider<Map<String, int>>((ref) {
   final repo = ref.read(inspectionRepoProvider);
-  if (user == null) return {'total': 0, 'good': 0, 'defective': 0};
-  return repo.todayCounts(user.uid);
+  return repo.watchTodayCounts();
 });
 
 // ── Export History stream ───────────────────────────────────────────

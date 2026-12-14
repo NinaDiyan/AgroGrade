@@ -29,7 +29,8 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated()
         && request.resource.data.staffId == request.auth.uid;
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.staffId == request.auth.uid);
     }
 
     match /suppliers/{supplierId} {
@@ -49,10 +50,19 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // ── Inventory ─────────────────────────────────────────────
+    // ── Inventory (Bahagian 2: Selesai Diperiksa) ─────────────
     match /inventory/{itemId} {
-      allow read: if isAuthenticated();
-      allow create, update, delete: if isAdmin();
+      allow read, write: if isAuthenticated();
+    }
+
+    // ── Incoming Inventory (Bahagian 1: Belum Diperiksa) ───────
+    match /incoming_inventory/{itemId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // ── Inventory History ──────────────────────────────────────
+    match /inventory_history/{logId} {
+      allow read, write: if isAuthenticated();
     }
   }
 }

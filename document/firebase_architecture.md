@@ -13,6 +13,8 @@
 ├── users/{uid}                          # Auth-linked user profiles
 ├── inspections/{inspectionId}           # All inspection records (flat)
 ├── suppliers/{supplierId}               # Supplier registry
+├── exports/{id}                         # Generated report metadata (and base64 contents)
+├── inventory/{itemId}                   # Stock level tracking matrix
 └── app_config/settings                  # App-level config (single doc)
 ```
 
@@ -95,7 +97,21 @@
 
 ---
 
-### 1.4 `app_config/settings` (Single Document)
+### 1.4 `inventory/{itemId}`
+
+```json
+{
+  "fruit": "Apple",
+  "location": "Warehouse A",
+  "qty": 150,
+  "supplierId": "sup_1",
+  "supplierName": "OrchardPro Farms"
+}
+```
+
+---
+
+### 1.5 `app_config/settings` (Single Document)
 
 ```json
 {
@@ -136,7 +152,8 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated()
         && request.resource.data.staffId == request.auth.uid;
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.staffId == request.auth.uid);
     }
     match /suppliers/{supplierId} {
       allow read: if isAuthenticated();
@@ -145,6 +162,13 @@ service cloud.firestore {
     match /app_config/{docId} {
       allow read: if isAuthenticated();
       allow write: if isAdmin();
+    }
+    match /exports/{exportId} {
+      allow read, write: if isAdmin();
+    }
+    match /inventory/{itemId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
     }
   }
 }

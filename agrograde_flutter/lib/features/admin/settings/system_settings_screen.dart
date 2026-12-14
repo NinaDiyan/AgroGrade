@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/providers/settings_providers.dart';
 import '../../../core/services/firestore_service.dart';
+import '../../../core/localization/language_provider.dart';
+import '../../../core/localization/translations.dart';
 
 class SystemSettingsScreen extends ConsumerStatefulWidget {
   const SystemSettingsScreen({super.key});
@@ -35,25 +37,28 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
     required String label,
     required String placeholder,
     required IconData prefixIcon,
+    bool isDark = false,
   }) {
     return InputDecoration(
       labelText: label,
       hintText: placeholder,
-      prefixIcon: Icon(prefixIcon, color: AppColors.forest, size: 20),
-      labelStyle: const TextStyle(color: AppColors.adminTextMuted),
-      hintStyle: const TextStyle(color: AppColors.adminTextFaint),
+      filled: true,
+      fillColor: isDark ? const Color(0xFF17291F) : const Color(0xFFF9FAFB),
+      prefixIcon: Icon(prefixIcon, color: isDark ? AppColors.mint : AppColors.forest, size: 20),
+      labelStyle: TextStyle(color: isDark ? Colors.white70 : AppColors.adminTextMuted),
+      hintStyle: TextStyle(color: isDark ? Colors.white38 : AppColors.adminTextFaint),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.adminBorder),
+        borderSide: BorderSide(color: isDark ? AppColors.mint.withValues(alpha: 0.2) : AppColors.adminBorder),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.adminBorder),
+        borderSide: BorderSide(color: isDark ? AppColors.mint.withValues(alpha: 0.2) : AppColors.adminBorder),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.forest, width: 2),
+        borderSide: BorderSide(color: isDark ? AppColors.mint : AppColors.forest, width: 2),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
@@ -71,6 +76,7 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
 
     setState(() => _loading = true);
     try {
+      final activeLang = ref.read(languageProvider);
       final settings = SystemSettings(
         lowThreshold: int.parse(_lowCtrl.text.trim()),
         criticalThreshold: int.parse(_criticalCtrl.text.trim()),
@@ -78,6 +84,7 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
         autoGrading: _autoGrading,
         offlineMode: _offlineMode,
         confidenceThreshold: _confidenceThreshold,
+        language: activeLang.code,
       );
 
       if (FirestoreService.isFirebaseAvailable) {
@@ -88,18 +95,20 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
       }
 
       if (mounted) {
+        final t = ref.read(translationsProvider);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Settings saved successfully'),
+          SnackBar(
+            content: Text(t.settingsSaved),
             backgroundColor: AppColors.success,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
+        final t = ref.read(translationsProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error saving settings: $e'),
+            content: Text('${t.settingsError}: $e'),
             backgroundColor: AppColors.error,
           ),
         );
@@ -110,20 +119,30 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final settingsAsync = ref.watch(settingsProvider);
+    final t = ref.watch(translationsProvider);
+    final activeLanguage = ref.watch(languageProvider);
 
     // Populate controllers only once when the data loads
-    settingsAsync.whenData((settings) {
-      if (!_loaded) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_loaded && settingsAsync.hasValue) {
+        final settings = settingsAsync.value!;
         _lowCtrl.text = settings.lowThreshold.toString();
         _criticalCtrl.text = settings.criticalThreshold.toString();
-        _emailAlerts = settings.emailAlerts;
-        _autoGrading = settings.autoGrading;
-        _offlineMode = settings.offlineMode;
-        _confidenceThreshold = settings.confidenceThreshold;
-        _loaded = true;
+        setState(() {
+          _emailAlerts = settings.emailAlerts;
+          _autoGrading = settings.autoGrading;
+          _offlineMode = settings.offlineMode;
+          _confidenceThreshold = settings.confidenceThreshold;
+          _loaded = true;
+        });
       }
     });
+
+    if (settingsAsync.isLoading && !_loaded) {
+      return Center(child: CircularProgressIndicator(color: isDark ? AppColors.mint : AppColors.forest));
+    }
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -138,35 +157,71 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('System Settings', style: AppTextStyles.headlineMedium.copyWith(color: AppColors.adminText)),
-                    Text('Configure global application behaviour', style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted)),
+                    Text(t.systemSettings, style: AppTextStyles.headlineMedium.copyWith(color: isDark ? Colors.white : AppColors.adminText)),
+                    Text(t.configureGlobal, style: AppTextStyles.bodySmall.copyWith(color: isDark ? Colors.white70 : AppColors.adminTextMuted)),
                   ],
                 ),
                 ElevatedButton.icon(
                   onPressed: _loading ? null : _saveSettings,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.forest,
-                    foregroundColor: Colors.white,
+                    backgroundColor: isDark ? AppColors.mint : AppColors.forest,
+                    foregroundColor: isDark ? AppColors.forestDark : Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   ),
                   icon: _loading
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: isDark ? AppColors.forestDark : Colors.white))
                       : const Icon(Icons.save_rounded, size: 16),
-                  label: const Text('Save Settings'),
+                  label: Text(t.saveSettings),
                 ),
               ],
             ),
             const SizedBox(height: 24),
 
+            // ── Language Selection Section (Pilihan Bahasa) ────────────────
+            _SectionCard(
+              title: t.languageTitle,
+              icon: Icons.language_rounded,
+              children: [
+                Text(
+                  t.selectLanguage,
+                  style: AppTextStyles.bodySmall.copyWith(color: isDark ? Colors.white70 : AppColors.adminTextMuted),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 14,
+                  runSpacing: 14,
+                  children: [
+                    _LanguageOptionCard(
+                      language: AppLanguage.english,
+                      isSelected: activeLanguage == AppLanguage.english,
+                      isDark: isDark,
+                      onTap: () {
+                        ref.read(languageProvider.notifier).setLanguage(AppLanguage.english);
+                      },
+                    ),
+                    _LanguageOptionCard(
+                      language: AppLanguage.malay,
+                      isSelected: activeLanguage == AppLanguage.malay,
+                      isDark: isDark,
+                      onTap: () {
+                        ref.read(languageProvider.notifier).setLanguage(AppLanguage.malay);
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
             // ── Inventory Thresholds Section ───────────────────────────────
             _SectionCard(
-              title: 'Inventory Alert Thresholds',
+              title: t.inventoryThresholds,
               icon: Icons.inventory_2_outlined,
               children: [
                 Text(
-                  'Set the default stock thresholds for status calculations. These apply to all fruit varieties in the system.',
-                  style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted),
+                  t.inventoryThresholdsDesc,
+                  style: AppTextStyles.bodySmall.copyWith(color: isDark ? Colors.white70 : AppColors.adminTextMuted),
                 ),
                 const SizedBox(height: 16),
                 LayoutBuilder(
@@ -180,16 +235,17 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
                           child: TextFormField(
                             controller: _lowCtrl,
                             decoration: _inputDecoration(
-                              label: 'Low Alert Threshold',
+                              label: t.lowAlertThreshold,
                               placeholder: '300',
                               prefixIcon: Icons.warning_rounded,
+                              isDark: isDark,
                             ),
                             keyboardType: TextInputType.number,
-                            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                            style: AppTextStyles.bodyMedium.copyWith(color: isDark ? Colors.white : AppColors.adminText),
                             validator: (val) {
-                              if (val == null || val.trim().isEmpty) return 'Required';
+                              if (val == null || val.trim().isEmpty) return t.pick('Required', 'Wajib diisi');
                               final parsed = int.tryParse(val.trim());
-                              if (parsed == null || parsed < 0) return 'Invalid number';
+                              if (parsed == null || parsed < 0) return t.pick('Invalid number', 'Nombor tidak sah');
                               return null;
                             },
                           ),
@@ -199,16 +255,17 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
                           child: TextFormField(
                             controller: _criticalCtrl,
                             decoration: _inputDecoration(
-                              label: 'Critical Alert Threshold',
+                              label: t.criticalAlertThreshold,
                               placeholder: '100',
                               prefixIcon: Icons.error_rounded,
+                              isDark: isDark,
                             ),
                             keyboardType: TextInputType.number,
-                            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText),
+                            style: AppTextStyles.bodyMedium.copyWith(color: isDark ? Colors.white : AppColors.adminText),
                             validator: (val) {
-                              if (val == null || val.trim().isEmpty) return 'Required';
+                              if (val == null || val.trim().isEmpty) return t.pick('Required', 'Wajib diisi');
                               final parsed = int.tryParse(val.trim());
-                              if (parsed == null || parsed < 0) return 'Invalid number';
+                              if (parsed == null || parsed < 0) return t.pick('Invalid number', 'Nombor tidak sah');
                               return null;
                             },
                           ),
@@ -223,12 +280,12 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
 
             // ── Notifications Section ──────────────────────────────────────────
             _SectionCard(
-              title: 'Notifications',
+              title: t.notifications,
               icon: Icons.notifications_outlined,
               children: [
                 _ToggleSetting(
-                  'Email Alerts',
-                  'Send defect reports via email',
+                  t.emailAlerts,
+                  t.emailAlertsDesc,
                   _emailAlerts,
                   (v) => setState(() => _emailAlerts = v),
                 ),
@@ -238,12 +295,12 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
 
             // ── AI Grading Section ─────────────────────────────────────────────
             _SectionCard(
-              title: 'AI Grading',
+              title: t.aiGrading,
               icon: Icons.auto_awesome_rounded,
               children: [
                 _ToggleSetting(
-                  'Auto-Grading',
-                  'Automatically grade after scan',
+                  t.autoGrading,
+                  t.autoGradingDesc,
                   _autoGrading,
                   (v) => setState(() => _autoGrading = v),
                 ),
@@ -253,19 +310,19 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
                   children: [
                     Row(
                       children: [
-                        Expanded(child: Text('Confidence Threshold', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText))),
-                        Text('${_confidenceThreshold.toInt()}%', style: AppTextStyles.titleMedium.copyWith(color: AppColors.forest)),
+                        Expanded(child: Text(t.confidenceThreshold, style: AppTextStyles.bodyMedium.copyWith(color: isDark ? Colors.white : AppColors.adminText))),
+                        Text('${_confidenceThreshold.toInt()}%', style: AppTextStyles.titleMedium.copyWith(color: isDark ? AppColors.mint : AppColors.forest)),
                       ],
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Minimum confidence required to accept a grading result',
-                      style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted),
+                      t.confidenceThresholdDesc,
+                      style: AppTextStyles.bodySmall.copyWith(color: isDark ? Colors.white70 : AppColors.adminTextMuted),
                     ),
                     Slider(
                       value: _confidenceThreshold,
                       min: 50, max: 99, divisions: 49,
-                      activeColor: AppColors.forest,
+                      activeColor: isDark ? AppColors.mint : AppColors.forest,
                       onChanged: (v) => setState(() => _confidenceThreshold = v),
                     ),
                   ],
@@ -276,12 +333,12 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
 
             // ── Data & Sync Section ────────────────────────────────────────────
             _SectionCard(
-              title: 'Data & Sync',
+              title: t.dataAndSync,
               icon: Icons.sync_rounded,
               children: [
                 _ToggleSetting(
-                  'Offline Mode',
-                  'Cache data for offline use',
+                  t.offlineMode,
+                  t.offlineModeDesc,
                   _offlineMode,
                   (v) => setState(() => _offlineMode = v),
                 ),
@@ -297,35 +354,37 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
 class _SectionCard extends StatelessWidget {
   final String title;
   final IconData icon;
-  final Color? iconColor;
   final List<Widget> children;
-  const _SectionCard({required this.title, required this.icon, this.iconColor, required this.children});
+  const _SectionCard({required this.title, required this.icon, required this.children});
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.adminBorder),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, color: iconColor ?? AppColors.forest, size: 20),
-                const SizedBox(width: 8),
-                Text(title, style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminText)),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const Divider(color: AppColors.adminBorder, height: 1),
-            const SizedBox(height: 16),
-            ...children,
-          ],
-        ),
-      );
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: AppDecorations.glossyCard(
+        borderRadius: BorderRadius.circular(12),
+        isDark: isDark,
+        elevated: true,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: isDark ? AppColors.mint : AppColors.forest, size: 20),
+              const SizedBox(width: 8),
+              Text(title, style: AppTextStyles.titleMedium.copyWith(color: isDark ? Colors.white : AppColors.adminText)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Divider(color: isDark ? AppColors.mint.withValues(alpha: 0.12) : AppColors.adminBorder, height: 1),
+          const SizedBox(height: 16),
+          ...children,
+        ],
+      ),
+    );
+  }
 }
 
 class _ToggleSetting extends StatelessWidget {
@@ -335,18 +394,96 @@ class _ToggleSetting extends StatelessWidget {
   const _ToggleSetting(this.title, this.subtitle, this.value, this.onChanged);
 
   @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.adminText)),
-                Text(subtitle, style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted)),
-              ],
-            ),
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppTextStyles.bodyMedium.copyWith(color: isDark ? Colors.white : AppColors.adminText)),
+              Text(subtitle, style: AppTextStyles.bodySmall.copyWith(color: isDark ? Colors.white70 : AppColors.adminTextMuted)),
+            ],
           ),
-          Switch(value: value, onChanged: onChanged, activeColor: AppColors.forest),
-        ],
-      );
+        ),
+        Switch(
+          value: value,
+          onChanged: onChanged,
+          activeColor: isDark ? AppColors.mint : AppColors.forest,
+        ),
+      ],
+    );
+  }
+}
+
+class _LanguageOptionCard extends StatelessWidget {
+  final AppLanguage language;
+  final bool isSelected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _LanguageOptionCard({
+    required this.language,
+    required this.isSelected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = isSelected
+        ? (isDark ? AppColors.mint : AppColors.forest)
+        : (isDark ? Colors.white12 : AppColors.adminBorder);
+    final bgColor = isSelected
+        ? (isDark ? AppColors.mint.withValues(alpha: 0.15) : AppColors.forest.withValues(alpha: 0.08))
+        : (isDark ? Colors.white.withValues(alpha: 0.03) : Colors.white);
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: borderColor, width: isSelected ? 2 : 1),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: (isDark ? AppColors.mint : AppColors.forest).withValues(alpha: 0.15),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  )
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(language.flag, style: const TextStyle(fontSize: 22)),
+            const SizedBox(width: 10),
+            Text(
+              language.label,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: isSelected
+                    ? (isDark ? AppColors.mint : AppColors.forest)
+                    : (isDark ? Colors.white : AppColors.adminText),
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+            if (isSelected) ...[
+              const SizedBox(width: 8),
+              Icon(
+                Icons.check_circle_rounded,
+                size: 18,
+                color: isDark ? AppColors.mint : AppColors.forest,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

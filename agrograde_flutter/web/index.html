@@ -37,6 +37,151 @@
       object-fit: cover !important;
     }
   </style>
+
+  <!-- TensorFlow.js & TFLite WebAssembly Engine for Mobile Web -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@4.22.0/dist/tf-core.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-cpu@4.22.0/dist/tf-backend-cpu.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-tflite@0.0.1-alpha.10/dist/tf-tflite.min.js"></script>
+
+  <script>
+    (function() {
+      let _tfliteModel = null;
+      let _isLoading = false;
+
+      const LABELS = [
+        'banana_good',
+        'banana_ripe',
+        'banana_rotten',
+        'banana_unripe',
+        'oren_good',
+        'oren_ripe',
+        'oren_rotten',
+        'oren_unripe'
+      ];
+
+      async function getModel() {
+        if (_tfliteModel) return _tfliteModel;
+        if (_isLoading) {
+          while (_isLoading) {
+            await new Promise(r => setTimeout(r, 100));
+          }
+          return _tfliteModel;
+        }
+
+        _isLoading = true;
+        try {
+          console.log('[TFLite Web] Setting up CPU backend and WASM path...');
+          await tf.setBackend('cpu');
+          await tf.ready();
+
+          // WASM runner path: local /wasm/ first, CDN fallback with correct wasm directory
+          tflite.setWasmPath('/wasm/');
+
+          const candidatePaths = [
+            'assets/models/fruit_quality.tflite',
+            '/assets/models/fruit_quality.tflite',
+            'assets/assets/models/fruit_quality.tflite',
+            '/assets/assets/models/fruit_quality.tflite'
+          ];
+
+          for (const path of candidatePaths) {
+            try {
+              console.log('[TFLite Web] Attempting to load model from:', path);
+              _tfliteModel = await tflite.loadTFLiteModel(path);
+              console.log('[TFLite Web] ✓ Model loaded successfully from:', path);
+              break;
+            } catch (err) {
+              console.warn('[TFLite Web] Could not load from:', path, err.message);
+            }
+          }
+        } catch (e) {
+          console.error('[TFLite Web] Failed to init TFLite model:', e);
+          try {
+            // Fallback to CDN wasm path
+            tflite.setWasmPath('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-tflite@0.0.1-alpha.10/wasm/');
+            _tfliteModel = await tflite.loadTFLiteModel('assets/models/fruit_quality.tflite');
+          } catch (e2) {
+            console.error('[TFLite Web] CDN fallback failed too:', e2);
+          }
+        } finally {
+          _isLoading = false;
+        }
+        return _tfliteModel;
+      }
+
+      // Pre-warm model in background
+      setTimeout(getModel, 1200);
+
+      window.classifyWithTflite = async function(base64DataUrl) {
+        const model = await getModel();
+        if (!model) {
+          throw new Error('TFLite model not available on web');
+        }
+
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = async () => {
+            try {
+              const rawOutput = tf.tidy(() => {
+                let tensor = tf.browser.fromPixels(img);
+                // Center crop to square to preserve aspect ratio
+                const [h, w] = tensor.shape.slice(0, 2);
+                const minDim = Math.min(h, w);
+                const startY = Math.floor((h - minDim) / 2);
+                const startX = Math.floor((w - minDim) / 2);
+                tensor = tensor.slice([startY, startX, 0], [minDim, minDim, 3]);
+                tensor = tf.image.resizeBilinear(tensor, [224, 224]);
+                const normalized = tf.div(tensor, 255.0);
+                const batched = tf.expandDims(normalized, 0);
+                const pred = model.predict(batched);
+                if (pred && typeof pred.dataSync === 'function') {
+                  return Array.from(pred.dataSync());
+                } else if (pred && typeof pred === 'object') {
+                  const k = Object.keys(pred)[0];
+                  return Array.from(pred[k].dataSync());
+                }
+                return Array.from(pred);
+              });
+
+              // Check if output is already Softmax probabilities (~1.0 sum) or raw logits
+              let probs = Array.from(rawOutput);
+              const sum = probs.reduce((a, b) => a + b, 0);
+              if (Math.abs(sum - 1.0) > 0.05) {
+                const maxL = Math.max(...probs);
+                const expVals = probs.map(v => Math.exp(v - maxL));
+                const sumExp = expVals.reduce((a, b) => a + b, 0);
+                probs = expVals.map(v => v / sumExp);
+              }
+
+              let bestIdx = 0;
+              let bestProb = probs[0];
+              for (let i = 1; i < probs.length; i++) {
+                if (probs[i] > bestProb) {
+                  bestProb = probs[i];
+                  bestIdx = i;
+                }
+              }
+
+              const bestLabel = LABELS[bestIdx];
+              console.log('[TFLite Web] ✓ Best prediction:', bestLabel, (bestProb * 100).toFixed(1) + '%');
+              console.log('[TFLite Web] All classes:', LABELS.map((l, i) => `${l}: ${(probs[i] * 100).toFixed(1)}%`).join(' | '));
+
+              resolve(JSON.stringify({
+                label: bestLabel,
+                confidence: bestProb,
+                probabilities: probs
+              }));
+            } catch (err) {
+              reject(err);
+            }
+          };
+          img.onerror = (e) => reject(new Error('Failed to load image element'));
+          img.src = base64DataUrl;
+        });
+      };
+    })();
+  </script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

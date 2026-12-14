@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
@@ -11,11 +10,13 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/localization/translations.dart';
 import '../../../core/services/ai_service.dart';
 import '../../../core/services/firestore_service.dart';
 import '../../../core/services/storage_service.dart';
 import '../../../shared/models/inspection_model.dart';
 import '../../../core/providers/inspection_providers.dart';
+import '../../../core/providers/inventory_providers.dart';
 import '../../auth/auth_provider.dart';
 
 /// Simulated camera screen — ready to swap in real camera plugin later.
@@ -233,16 +234,50 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
 
   FruitGrade _mapGrade(String g) {
     switch (g) {
-      case 'A+': return FruitGrade.aPlus;
       case 'A': return FruitGrade.a;
       case 'B': return FruitGrade.b;
       case 'C': return FruitGrade.c;
+      case 'D': return FruitGrade.defective;
       default: return FruitGrade.defective;
     }
   }
 
+  InspectionStatus _deriveInspectionStatus(FruitClassification result) {
+    switch (result.statusLabel) {
+      case 'Elok':
+        return InspectionStatus.good;
+      case 'Matang':
+        return InspectionStatus.ripe;
+      case 'Belum Matang':
+        return InspectionStatus.unripe;
+      case 'Rosak':
+        return InspectionStatus.rotten;
+      default:
+        return result.isGood ? InspectionStatus.good : InspectionStatus.rotten;
+    }
+  }
+
   Future<void> _saveResult() async {
+    final t = ref.read(translationsProvider);
     if (_result == null || _isSaving) return;
+    if (!_result!.isFruit) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t.pick(
+              'This object was detected as an invalid fruit. Please scan an actual fruit (Pisang or Oren).',
+              'Objek ini dikesan bukan buah yang sah. Sila imbas buah sebenar (Pisang atau Oren).',
+            ),
+            style: const TextStyle(color: Colors.white),
+          ),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          margin: const EdgeInsets.all(16),
+        ),
+      );
+      return;
+    }
 
     setState(() => _isSaving = true);
 
@@ -273,7 +308,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
       supplierName: 'OrchardPro Farms',
       fruit: _result!.fruitType[0].toUpperCase() + _result!.fruitType.substring(1),
       grade: _mapGrade(_result!.grade),
-      status: _result!.isFresh ? InspectionStatus.good : InspectionStatus.defective,
+      status: _deriveInspectionStatus(_result!),
       aiConfidence: _result!.confidence,
       timestamp: DateTime.now(),
       imageUrl: finalImageUrl,
@@ -281,12 +316,21 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
 
     try {
       await ref.read(inspectionRepoProvider).addInspection(inspection);
+      // Automatically synchronize fruit detection to real-time inventory in Firebase
+      try {
+        await ref.read(inventoryRepoProvider).syncFromScanInspection(inspection);
+      } catch (e) {
+        debugPrint('[CameraScreen] Inventory sync failed (non-critical): $e');
+      }
       ref.invalidate(todayCountsProvider);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Inspection saved successfully!', style: TextStyle(color: Colors.white)),
+            content: Text(
+              t.pick('Inspection saved successfully!', 'Pemeriksaan berjaya disimpan!'),
+              style: const TextStyle(color: Colors.white),
+            ),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -307,7 +351,10 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to save inspection: ${e.toString()}', style: const TextStyle(color: Colors.white)),
+            content: Text(
+              '${t.pick('Failed to save inspection', 'Gagal menyimpan pemeriksaan')}: ${e.toString()}',
+              style: const TextStyle(color: Colors.white),
+            ),
             backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -345,8 +392,11 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
     }
   }
 
+
+
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translationsProvider);
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -386,7 +436,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
                     icon: Icons.arrow_back_ios_new_rounded,
                     onTap: () => context.go(AppRoutes.staffHome),
                   ),
-                  _pill('AI Vision · Active'),
+                  _pill(t.pick('AI Vision · Active', 'Visi AI · Aktif'), isActive: true),
                   _glassButton(icon: Icons.flash_off_rounded, onTap: () {}),
                 ],
               ),
@@ -407,7 +457,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
                   // Animated scan line
                   AnimatedBuilder(
                     animation: _scanAnim,
-                    builder: (_, __) => Positioned(
+                    builder: (_, _) => Positioned(
                       top: _scanAnim.value * 250,
                       left: 8,
                       right: 8,
@@ -480,7 +530,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
             bottom: 220,
             left: 0, right: 0,
             child: Center(
-              child: _pill('Tap 📷 to capture · or 🖼 to upload'),
+              child: _pill(t.pick('Tap 📷 to capture · or 🖼 to upload', 'Ketik 📷 untuk tangkap · atau 🖼 untuk muat naik')),
             ),
           ),
 
@@ -554,7 +604,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
     );
   }
 
-  Widget _pill(String text) => Container(
+  Widget _pill(String text, {bool isActive = false}) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.5),
@@ -563,7 +613,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (text.contains('Active')) ...[
+            if (isActive) ...[
               Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF7DD3A1), shape: BoxShape.circle)),
               const SizedBox(width: 6),
             ],
@@ -612,7 +662,6 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
     );
   }
 }
-
 
 class _Viewfinder extends StatelessWidget {
   final CameraController? controller;
@@ -695,7 +744,7 @@ class _GridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withOpacity(0.03)
+      ..color = Colors.white.withValues(alpha: 0.03)
       ..strokeWidth = 1;
     for (double y = 0; y < size.height; y += 24) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
@@ -737,12 +786,13 @@ class _Corner extends StatelessWidget {
       );
 }
 
-class _ResultSheet extends StatelessWidget {
+class _ResultSheet extends ConsumerWidget {
   final FruitClassification result;
   final String? imagePath;
   final bool isSaving;
   final VoidCallback onClose;
   final VoidCallback onSave;
+
   const _ResultSheet({
     required this.result,
     this.imagePath,
@@ -751,10 +801,56 @@ class _ResultSheet extends StatelessWidget {
     required this.onSave,
   });
 
+  String _translateScanStatus(String status, AppTranslations t) {
+    switch (status) {
+      case 'Elok':
+        return t.good;
+      case 'Matang':
+        return t.ripe;
+      case 'Belum Matang':
+        return t.unripe;
+      case 'Rosak':
+        return t.rotten;
+      default:
+        return status;
+    }
+  }
+
+  static Color _statusBgColor(String status) {
+    switch (status) {
+      case 'Elok':
+        return const Color(0xFFE8F5E9);
+      case 'Matang':
+        return const Color(0xFFE0F2FE);
+      case 'Belum Matang':
+        return const Color(0xFFFEF3C7);
+      case 'Rosak':
+        return const Color(0xFFFEE2E2);
+      default:
+        return const Color(0xFFF1F5F9);
+    }
+  }
+
+  static Color _statusFgColor(String status) {
+    switch (status) {
+      case 'Elok':
+        return const Color(0xFF1B8755);
+      case 'Matang':
+        return const Color(0xFF0284C7);
+      case 'Belum Matang':
+        return const Color(0xFFD97706);
+      case 'Rosak':
+        return const Color(0xFFDC2626);
+      default:
+        return AppColors.slate;
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isWide = screenWidth > 600;
+    final t = ref.watch(translationsProvider);
 
     return Positioned(
       bottom: isWide ? 24 : 0,
@@ -763,14 +859,14 @@ class _ResultSheet extends StatelessWidget {
       child: Container(
         padding: EdgeInsets.fromLTRB(24, 20, 24, isWide ? 24 : 40),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.beigeSurface,
           borderRadius: isWide
               ? BorderRadius.circular(24)
               : const BorderRadius.vertical(top: Radius.circular(28)),
           boxShadow: isWide
               ? [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.12),
+                    color: Colors.black.withValues(alpha: 0.12),
                     blurRadius: 20,
                     offset: const Offset(0, 8),
                   )
@@ -785,7 +881,7 @@ class _ResultSheet extends StatelessWidget {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE5E7EB),
+                  color: AppColors.beigeDark,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -847,12 +943,22 @@ class _ResultSheet extends StatelessWidget {
                   Container(
                     width: 52, height: 52,
                     decoration: BoxDecoration(
-                      color: result.isFresh ? AppColors.mint : const Color(0xFFFBE4E4),
+                      color: !result.isFruit
+                          ? const Color(0xFFFEE2E2)
+                          : _statusBgColor(result.statusLabel),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Icon(
-                      result.isFresh ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
-                      color: result.isFresh ? AppColors.forest : const Color(0xFFB23A3A),
+                      !result.isFruit
+                          ? Icons.block_rounded
+                          : (result.statusLabel == 'Rosak'
+                              ? Icons.warning_amber_rounded
+                              : (result.statusLabel == 'Belum Matang'
+                                  ? Icons.hourglass_top_rounded
+                                  : Icons.check_circle_outline_rounded)),
+                      color: !result.isFruit
+                          ? const Color(0xFFDC2626)
+                          : _statusFgColor(result.statusLabel),
                       size: 28,
                     ),
                   ),
@@ -860,23 +966,18 @@ class _ResultSheet extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        result.fruitType[0].toUpperCase() + result.fruitType.substring(1),
-                        style: AppTextStyles.titleLarge.copyWith(color: AppColors.slate),
+                      Row(
+                        children: [
+                          Text(
+                            result.fruitType[0].toUpperCase() + result.fruitType.substring(1),
+                            style: AppTextStyles.titleLarge.copyWith(color: AppColors.slate),
+                          ),
+                        ],
                       ),
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: result.isFresh ? AppColors.forest : const Color(0xFFB23A3A),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text('Grade ${result.grade}', style: AppTextStyles.labelSmall.copyWith(color: Colors.white)),
-                          ),
-                          const SizedBox(width: 8),
                           Text(
-                            '${(result.confidence * 100).toStringAsFixed(1)}% confidence',
+                            '${(result.confidence * 100).toStringAsFixed(1)}% ${t.pick('confidence', 'keyakinan')}',
                             style: AppTextStyles.bodySmall.copyWith(color: AppColors.slate.withValues(alpha: 0.55)),
                           ),
                         ],
@@ -889,14 +990,18 @@ class _ResultSheet extends StatelessWidget {
               Row(
                 children: [
                   Expanded(child: _ResultStat(
-                    'Status', result.statusLabel,
-                    result.isFresh ? AppColors.successLight : const Color(0xFFFEE2E2),
-                    result.isFresh ? AppColors.success : const Color(0xFFDC2626),
+                    t.status,
+                    _translateScanStatus(result.statusLabel, t),
+                    _statusBgColor(result.statusLabel),
+                    _statusFgColor(result.statusLabel),
                   )),
                   const SizedBox(width: 12),
-                  Expanded(child: _ResultStat('Grade', result.grade, AppColors.mint, AppColors.forest)),
-                  const SizedBox(width: 12),
-                  Expanded(child: _ResultStat('Confidence', '${(result.confidence * 100).toStringAsFixed(0)}%', AppColors.surface, AppColors.slate)),
+                  Expanded(child: _ResultStat(
+                    t.pick('Confidence', 'Keyakinan'),
+                    '${(result.confidence * 100).toStringAsFixed(0)}%',
+                    AppColors.surface,
+                    AppColors.slate,
+                  )),
                 ],
               ),
               const SizedBox(height: 20),
@@ -906,11 +1011,11 @@ class _ResultSheet extends StatelessWidget {
                     child: OutlinedButton(
                       onPressed: isSaving ? null : onClose,
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.border),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        side: const BorderSide(color: AppColors.beigeBorder),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      child: const Text('Retake', style: TextStyle(color: AppColors.slate)),
+                      child: Text(t.pick('Retake', 'Ambil Semula'), style: const TextStyle(color: AppColors.slate)),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -919,7 +1024,8 @@ class _ResultSheet extends StatelessWidget {
                       onPressed: isSaving ? null : onSave,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.forest,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                       child: isSaving
@@ -928,10 +1034,10 @@ class _ResultSheet extends StatelessWidget {
                               height: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(AppColors.mint),
+                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                               ),
                             )
-                          : Text('Save', style: AppTextStyles.titleMedium.copyWith(color: AppColors.mint)),
+                          : Text(t.save, style: AppTextStyles.titleMedium.copyWith(color: Colors.white, fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],
@@ -956,7 +1062,7 @@ class _ResultStat extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: AppTextStyles.bodySmall.copyWith(color: fg.withOpacity(0.65))),
+            Text(label, style: AppTextStyles.bodySmall.copyWith(color: fg.withValues(alpha: 0.65))),
             const SizedBox(height: 4),
             Text(value, style: AppTextStyles.titleMedium.copyWith(color: fg)),
           ],

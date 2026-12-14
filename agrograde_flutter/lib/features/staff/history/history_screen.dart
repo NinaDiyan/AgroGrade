@@ -3,68 +3,304 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/router/app_router.dart';
+import '../../../core/theme/theme_provider.dart';
+import '../../../core/localization/translations.dart';
 import '../../../shared/models/inspection_model.dart';
 import '../../../core/providers/inspection_providers.dart';
+import '../widgets/staff_bottom_nav.dart';
 
-class HistoryScreen extends ConsumerWidget {
+class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  bool _isSelectionMode = false;
+  final Set<String> _selectedIds = {};
+
+  void _toggleSelectionMode() {
+    setState(() {
+      _isSelectionMode = !_isSelectionMode;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleItemSelection(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+        if (_selectedIds.isEmpty) {
+          _isSelectionMode = false;
+        }
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _selectAll(List<InspectionModel> items) {
+    setState(() {
+      if (_selectedIds.length == items.length) {
+        _selectedIds.clear();
+        _isSelectionMode = false;
+      } else {
+        _selectedIds.addAll(items.map((x) => x.id));
+        _isSelectionMode = true;
+      }
+    });
+  }
+
+  Future<void> _deleteSelected(List<InspectionModel> allItems) async {
+    final t = ref.read(translationsProvider);
+    final selectedInspections = allItems.where((x) => _selectedIds.contains(x.id)).toList();
+    if (selectedInspections.isEmpty) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          t.pick('Delete Inspections?', 'Padam Pemeriksaan?'),
+          style: AppTextStyles.titleLarge.copyWith(color: AppColors.slate, fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          t.pick(
+            'Are you sure you want to delete ${selectedInspections.length} selected inspection(s)? This action cannot be undone.',
+            'Adakah anda pasti mahu memadam ${selectedInspections.length} pemeriksaan yang dipilih? Tindakan ini tidak boleh dibatalkan.',
+          ),
+          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate.withValues(alpha: 0.8)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(
+              t.cancel,
+              style: AppTextStyles.titleMedium.copyWith(color: AppColors.slate.withValues(alpha: 0.6)),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: AppColors.white,
+              minimumSize: const Size(80, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: Text(
+              t.delete,
+              style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      final repo = ref.read(inspectionRepoProvider);
+      
+      setState(() {
+        _selectedIds.clear();
+        _isSelectionMode = false;
+      });
+
+      try {
+        await repo.deleteInspections(selectedInspections);
+        ref.invalidate(staffInspectionsProvider);
+        ref.invalidate(todayCountsProvider);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(t.pick(
+                'Successfully deleted ${selectedInspections.length} inspection(s)',
+                'Berjaya memadam ${selectedInspections.length} pemeriksaan',
+              )),
+              backgroundColor: AppColors.forest,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(t.pick('Failed to delete: $e', 'Gagal memadam: $e')),
+              backgroundColor: AppColors.error,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final inspectionsAsync = ref.watch(staffInspectionsProvider);
+    final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
+    final t = ref.watch(translationsProvider);
+    final titleColor = isDark ? Colors.white : AppColors.forest;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F3ED), // Cream background
+      backgroundColor: isDark ? const Color(0xFF0D1612) : AppColors.beige,
       appBar: AppBar(
-        title: const Text('Inspection History', style: TextStyle(fontFamily: 'Serif', fontWeight: FontWeight.bold, color: AppColors.forest)),
+        title: Text(
+          _isSelectionMode
+              ? '${_selectedIds.length} ${t.pick('Selected', 'Dipilih')}'
+              : t.pick('Inspection History', 'Sejarah Pemeriksaan'),
+          style: TextStyle(fontFamily: 'Serif', fontWeight: FontWeight.bold, color: titleColor),
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
         automaticallyImplyLeading: false, // Don't show back arrow if it's a primary tab
+        leading: _isSelectionMode
+            ? IconButton(
+                icon: Icon(Icons.close_rounded, color: titleColor),
+                onPressed: _toggleSelectionMode,
+              )
+            : null,
+        actions: inspectionsAsync.maybeWhen(
+          data: (items) {
+            if (items.isEmpty) return null;
+            return [
+              if (_isSelectionMode) ...[
+                IconButton(
+                  tooltip: _selectedIds.length == items.length
+                      ? t.pick('Deselect All', 'Nyahpilih Semua')
+                      : t.pick('Select All', 'Pilih Semua'),
+                  icon: Icon(
+                    _selectedIds.length == items.length
+                        ? Icons.deselect_rounded
+                        : Icons.select_all_rounded,
+                    color: AppColors.forest,
+                  ),
+                  onPressed: () => _selectAll(items),
+                ),
+                IconButton(
+                  tooltip: t.pick('Delete Selected', 'Padam Pilihan'),
+                  icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
+                  onPressed: () => _deleteSelected(items),
+                ),
+              ] else ...[
+                IconButton(
+                  tooltip: t.pick('Select Inspections', 'Pilih Pemeriksaan'),
+                  icon: const Icon(Icons.playlist_add_check_rounded, color: AppColors.forest, size: 28),
+                  onPressed: _toggleSelectionMode,
+                ),
+              ],
+              const SizedBox(width: 8),
+            ];
+          },
+          orElse: () => null,
+        ),
       ),
       body: inspectionsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => Center(child: Text('Error: $err')),
+        error: (err, stack) => Center(child: Text('${t.pick('Error', 'Ralat')}: $err')),
         data: (items) {
           if (items.isEmpty) return _EmptyState();
           return ListView.separated(
             padding: const EdgeInsets.all(20),
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
-            itemBuilder: (_, i) => _HistoryTile(inspection: items[i]),
+            separatorBuilder: (context, index) => const SizedBox(height: 10),
+            itemBuilder: (context, i) {
+              final inspection = items[i];
+              final isSelected = _selectedIds.contains(inspection.id);
+              return _HistoryTile(
+                inspection: inspection,
+                isSelectionMode: _isSelectionMode,
+                isSelected: isSelected,
+                onTap: _isSelectionMode ? () => _toggleItemSelection(inspection.id) : null,
+                onLongPress: () {
+                  if (!_isSelectionMode) {
+                    setState(() {
+                      _isSelectionMode = true;
+                      _selectedIds.add(inspection.id);
+                    });
+                  } else {
+                    _toggleItemSelection(inspection.id);
+                  }
+                },
+              );
+            },
           );
         },
       ),
-      bottomNavigationBar: const _BottomNav(current: 'history'),
+      bottomNavigationBar: const StaffBottomNav(current: 'history'),
     );
   }
 }
 
-class _HistoryTile extends StatelessWidget {
+class _HistoryTile extends ConsumerWidget {
   final InspectionModel inspection;
-  const _HistoryTile({required this.inspection});
+  final bool isSelectionMode;
+  final bool isSelected;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  const _HistoryTile({
+    required this.inspection,
+    this.isSelectionMode = false,
+    this.isSelected = false,
+    this.onTap,
+    this.onLongPress,
+  });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ok = inspection.isGood;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = ref.watch(translationsProvider);
     return GestureDetector(
-      onTap: () => _showInspectionDetails(context, inspection),
+      onTap: onTap ?? () => _showInspectionDetails(context, inspection, t),
+      onLongPress: onLongPress,
       child: Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
+        decoration: isSelected
+            ? BoxDecoration(
+                color: isDark ? const Color(0xFF1E3A2B) : null,
+                gradient: isDark ? null : AppGradients.mintPill,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isDark ? AppColors.mint.withValues(alpha: 0.5) : AppColors.forest.withValues(alpha: 0.6),
+                  width: 1.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: (isDark ? AppColors.mint : const Color(0x141B4332)).withValues(alpha: 0.15),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              )
+            : AppDecorations.glossyCard(
+                borderRadius: BorderRadius.circular(14),
+                borderColor: AppColors.beigeBorder,
+                elevated: true,
+              ),
         child: Row(
           children: [
-          Container(
+            if (isSelectionMode) ...[
+              Icon(
+                isSelected ? Icons.check_circle_rounded : Icons.radio_button_off_rounded,
+                color: isSelected ? (isDark ? AppColors.mint : AppColors.forest) : (isDark ? Colors.white38 : AppColors.slate.withValues(alpha: 0.3)),
+                size: 24,
+              ),
+              const SizedBox(width: 12),
+            ],
+            Container(
             width: 44, height: 44,
             decoration: BoxDecoration(
-              color: ok ? AppColors.mint : const Color(0xFFFBE4E4),
+              color: ok ? (isDark ? const Color(0xFF1C3829) : AppColors.mint) : const Color(0xFFFBE4E4),
               borderRadius: BorderRadius.circular(12),
             ),
             child: ClipRRect(
@@ -73,7 +309,7 @@ class _HistoryTile extends StatelessWidget {
                   ? _buildSafeImage(inspection.imageUrl!, ok: ok, placeholderSize: 22)
                   : Icon(
                       ok ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
-                      color: ok ? AppColors.forest : const Color(0xFFB23A3A),
+                      color: ok ? (isDark ? AppColors.mint : AppColors.forest) : const Color(0xFFB23A3A),
                       size: 22,
                     ),
             ),
@@ -83,10 +319,21 @@ class _HistoryTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(inspection.fruit, style: AppTextStyles.titleMedium.copyWith(color: AppColors.slate)),
+                Text(
+                  inspection.fruit,
+                  style: AppTextStyles.titleMedium.copyWith(
+                    color: isDark ? Colors.white : AppColors.slate,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(inspection.supplierName.isEmpty ? 'Unknown supplier' : inspection.supplierName,
-                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.slate.withOpacity(0.55))),
+                Text(
+                  inspection.supplierName.isEmpty
+                      ? t.pick('Unknown supplier', 'Pembekal tidak diketahui')
+                      : inspection.supplierName,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: isDark ? Colors.white60 : AppColors.slate.withValues(alpha: 0.55),
+                  ),
+                ),
               ],
             ),
           ),
@@ -99,11 +346,16 @@ class _HistoryTile extends StatelessWidget {
                   color: ok ? AppColors.forest : const Color(0xFFB23A3A),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Text(inspection.gradeLabel, style: AppTextStyles.labelSmall.copyWith(color: Colors.white)),
+                child: Text(t.translateGrade(inspection.statusLabel), style: AppTextStyles.labelSmall.copyWith(color: Colors.white)),
               ),
               const SizedBox(height: 4),
-              Text(DateFormat('MMM d, h:mm a').format(inspection.timestamp),
-                  style: AppTextStyles.bodySmall.copyWith(color: AppColors.slate.withOpacity(0.45), fontSize: 10)),
+              Text(
+                DateFormat('MMM d, h:mm a').format(inspection.timestamp),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: isDark ? Colors.white38 : AppColors.slate.withValues(alpha: 0.45),
+                  fontSize: 10,
+                ),
+              ),
             ],
           ),
         ],
@@ -111,16 +363,17 @@ class _HistoryTile extends StatelessWidget {
     ),);
   }
 
-  void _showInspectionDetails(BuildContext context, InspectionModel inspection) {
+  void _showInspectionDetails(BuildContext context, InspectionModel inspection, AppTranslations t) {
     final ok = inspection.isGood;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF14241C) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         padding: EdgeInsets.fromLTRB(24, 20, 24, MediaQuery.of(context).padding.bottom + 24),
         child: Column(
@@ -130,11 +383,20 @@ class _HistoryTile extends StatelessWidget {
             Center(
               child: Container(
                 width: 40, height: 4,
-                decoration: BoxDecoration(color: const Color(0xFFE5E7EB), borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white24 : const Color(0xFFE5E7EB),
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
             const SizedBox(height: 24),
-            Text('Inspection Details', style: AppTextStyles.titleLarge.copyWith(color: AppColors.slate, fontWeight: FontWeight.bold)),
+            Text(
+              t.pick('Inspection Details', 'Butiran Pemeriksaan'),
+              style: AppTextStyles.titleLarge.copyWith(
+                color: isDark ? Colors.white : AppColors.slate,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 16),
             if (inspection.imageUrl != null && inspection.imageUrl!.isNotEmpty) ...[
               Center(
@@ -162,12 +424,12 @@ class _HistoryTile extends StatelessWidget {
                 Container(
                   width: 48, height: 48,
                   decoration: BoxDecoration(
-                    color: ok ? AppColors.mint : const Color(0xFFFBE4E4),
+                    color: ok ? (isDark ? const Color(0xFF1E3A2B) : AppColors.mint) : const Color(0xFFFBE4E4),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(
                     ok ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
-                    color: ok ? AppColors.forest : const Color(0xFFB23A3A),
+                    color: ok ? (isDark ? AppColors.mint : AppColors.forest) : const Color(0xFFB23A3A),
                     size: 26,
                   ),
                 ),
@@ -178,11 +440,18 @@ class _HistoryTile extends StatelessWidget {
                     children: [
                       Text(
                         inspection.fruit,
-                        style: AppTextStyles.titleMedium.copyWith(color: AppColors.slate, fontWeight: FontWeight.bold),
+                        style: AppTextStyles.titleMedium.copyWith(
+                          color: isDark ? Colors.white : AppColors.slate,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       Text(
-                        inspection.supplierName.isEmpty ? 'Unknown Supplier' : inspection.supplierName,
-                        style: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate.withValues(alpha: 0.6)),
+                        inspection.supplierName.isEmpty
+                            ? t.pick('Unknown Supplier', 'Pembekal Tidak Diketahui')
+                            : inspection.supplierName,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: isDark ? Colors.white60 : AppColors.slate.withValues(alpha: 0.6),
+                        ),
                       ),
                     ],
                   ),
@@ -190,13 +459,12 @@ class _HistoryTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 20),
-            const Divider(color: AppColors.border),
+            Divider(color: isDark ? Colors.white12 : AppColors.border),
             const SizedBox(height: 12),
-            _detailRow('Inspector', inspection.staffName.isEmpty ? 'Unknown Staff' : inspection.staffName),
-            _detailRow('Grade Assigned', inspection.gradeLabel),
-            _detailRow('AI Confidence', '${(inspection.aiConfidence * 100).toStringAsFixed(1)}%'),
-            _detailRow('Status', ok ? 'Good Quality' : 'Defective / Rejected'),
-            _detailRow('Timestamp', DateFormat('MMMM d, yyyy · h:mm a').format(inspection.timestamp)),
+            _detailRow(t.pick('Inspector', 'Pemeriksa'), inspection.staffName.isEmpty ? t.pick('Unknown Staff', 'Staf Tidak Diketahui') : inspection.staffName, isDark),
+            _detailRow(t.pick('AI Confidence', 'Keyakinan AI'), '${(inspection.aiConfidence * 100).toStringAsFixed(1)}%', isDark),
+            _detailRow(t.status, ok ? t.pick('Good Quality', 'Kualiti Baik') : t.pick('Defective / Rejected', 'Rosak / Ditolak'), isDark),
+            _detailRow(t.pick('Timestamp', 'Masa Rekod'), DateFormat('MMMM d, yyyy · h:mm a').format(inspection.timestamp), isDark),
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: () => Navigator.pop(context),
@@ -206,7 +474,7 @@ class _HistoryTile extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              child: const Text('Close', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              child: Text(t.close, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             ),
           ],
         ),
@@ -214,25 +482,25 @@ class _HistoryTile extends StatelessWidget {
     );
   }
 
-  Widget _imagePlaceholder(bool ok) {
-    return Container(
-      color: const Color(0xFFF3F4F6),
-      child: Icon(
-        ok ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
-        color: ok ? AppColors.forest.withValues(alpha: 0.3) : const Color(0xFFB23A3A).withValues(alpha: 0.3),
-        size: 48,
-      ),
-    );
-  }
-
-  Widget _detailRow(String label, String value) {
+  Widget _detailRow(String label, String value, bool isDark) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate.withValues(alpha: 0.55))),
-          Text(value, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate, fontWeight: FontWeight.w600)),
+          Text(
+            label,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: isDark ? Colors.white60 : AppColors.slate.withValues(alpha: 0.55),
+            ),
+          ),
+          Text(
+            value,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: isDark ? Colors.white : AppColors.slate,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );
@@ -270,108 +538,25 @@ class _HistoryTile extends StatelessWidget {
   }
 }
 
-class _EmptyState extends StatelessWidget {
+class _EmptyState extends ConsumerWidget {
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translationsProvider);
+    return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.history_rounded, size: 64, color: AppColors.slate.withOpacity(0.2)),
             const SizedBox(height: 16),
-            Text('No inspections yet', style: AppTextStyles.titleMedium.copyWith(color: AppColors.slate.withOpacity(0.4))),
+            Text(t.pick('No inspections yet', 'Tiada pemeriksaan lagi'), style: AppTextStyles.titleMedium.copyWith(color: AppColors.slate.withOpacity(0.4))),
             const SizedBox(height: 8),
-            Text('Start scanning to see results here', style: AppTextStyles.bodySmall.copyWith(color: AppColors.slate.withOpacity(0.35))),
+            Text(t.pick('Start scanning to see results here', 'Mula mengimbas untuk melihat keputusan di sini'), style: AppTextStyles.bodySmall.copyWith(color: AppColors.slate.withOpacity(0.35))),
           ],
         ),
       );
-}
-
-class _BottomNav extends StatelessWidget {
-  final String current;
-  const _BottomNav({required this.current});
-
-  @override
-  Widget build(BuildContext context) {
-    final items = [
-      ['home', 'Home', AppRoutes.staffHome],
-      ['history', 'History', AppRoutes.history],
-      ['scan', 'Scan', AppRoutes.camera],
-      ['reports', 'Reports', AppRoutes.analytics],
-      ['profile', 'Profile', AppRoutes.profile],
-    ];
-    final icons = {
-      'home': Icons.home_rounded,
-      'history': Icons.history_rounded,
-      'scan': Icons.qr_code_scanner_rounded,
-      'reports': Icons.bar_chart_rounded,
-      'profile': Icons.person_rounded,
-    };
-
-    return Container(
-      height: 72 + MediaQuery.of(context).padding.bottom,
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: items.map((item) {
-          final isScan = item[0] == 'scan';
-          final isActive = current == item[0];
-          if (isScan) {
-            return GestureDetector(
-              onTap: () => context.go(item[2]),
-              child: Container(
-                transform: Matrix4.translationValues(0, -16, 0),
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: AppColors.forest,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 4),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.forest.withValues(alpha: 0.3),
-                      blurRadius: 12,
-                      offset: const Offset(0, 6),
-                      spreadRadius: 2,
-                    )
-                  ],
-                ),
-                child: const Icon(Icons.qr_code_scanner_rounded, color: AppColors.mint, size: 32),
-              ),
-            );
-          }
-
-          return GestureDetector(
-            onTap: () => context.go(item[2]),
-            behavior: HitTestBehavior.opaque,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: isActive ? AppColors.mint : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icons[item[0]], color: isActive ? AppColors.forest : AppColors.slate.withOpacity(0.45), size: 22),
-                ),
-                const SizedBox(height: 2),
-                Text(item[1],
-                    style: AppTextStyles.bodySmall.copyWith(
-                        color: isActive ? AppColors.forest : AppColors.slate.withOpacity(0.45),
-                        fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                        fontSize: 10)),
-              ],
-            ),
-          );
-        }).toList(),
-      ),
-    );
   }
 }
+
 
 Widget _buildSafeImage(String path, {required bool ok, BoxFit fit = BoxFit.cover, double? placeholderSize}) {
   if (path.startsWith('data:image')) {

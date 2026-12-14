@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/router/app_router.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/localization/translations.dart';
 import '../auth/auth_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -60,8 +62,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
+    final t = ref.watch(translationsProvider);
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F3ED),
+      backgroundColor: AppColors.beige,
       body: Center(
         child: FadeTransition(
           opacity: _fadeAnimation,
@@ -97,9 +100,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'AI-Powered Quality Grading',
-                    style: TextStyle(
+                  Text(
+                    t.pick('AI-Powered Quality Grading', 'Penggredan Kualiti Berkuasa AI'),
+                    style: const TextStyle(
                       fontSize: 14,
                       color: Color(0xFF555555),
                       letterSpacing: 1.2,

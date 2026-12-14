@@ -1,66 +1,211 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/router/app_router.dart';
+import '../../../core/theme/theme_provider.dart';
+import '../../../core/localization/translations.dart';
+import '../../../core/services/file_saver/file_saver.dart';
 import '../../../shared/models/inspection_model.dart';
 import '../../../core/providers/inspection_providers.dart';
+import '../../../features/auth/auth_provider.dart';
+import '../widgets/staff_bottom_nav.dart';
+import 'services/staff_report_pdf_service.dart';
 
-class StaffAnalyticsScreen extends ConsumerWidget {
+class StaffAnalyticsScreen extends ConsumerStatefulWidget {
   const StaffAnalyticsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StaffAnalyticsScreen> createState() => _StaffAnalyticsScreenState();
+}
+
+class _StaffAnalyticsScreenState extends ConsumerState<StaffAnalyticsScreen> {
+  bool _isProcessing = false;
+
+  Future<void> _handleSaveAsPdf(
+    List<InspectionModel> items,
+    String staffName,
+    String staffEmail,
+  ) async {
+    if (_isProcessing) return;
+    final t = ref.read(translationsProvider);
+    setState(() => _isProcessing = true);
+    try {
+      final bytes = await StaffReportPdfService.generateReportPdf(
+        items: items,
+        staffName: staffName,
+        staffEmail: staffEmail,
+      );
+      final timestamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+      final fileName = 'AgroGrade_Report_$timestamp.pdf';
+      final ok = await FileSaver.saveBytes(bytes, fileName, 'application/pdf');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(ok
+                ? t.pick('PDF report downloaded successfully!', 'Laporan PDF berjaya dimuat turun!')
+                : t.pick('Failed to download PDF file.', 'Gagal memuat turun fail PDF.')),
+            backgroundColor: ok ? AppColors.forest : AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${t.pick('Error generating PDF', 'Ralat menjana PDF')}: $e'),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  Future<void> _handlePrint(
+    List<InspectionModel> items,
+    String staffName,
+    String staffEmail,
+  ) async {
+    if (_isProcessing) return;
+    final t = ref.read(translationsProvider);
+    setState(() => _isProcessing = true);
+    try {
+      final bytes = await StaffReportPdfService.generateReportPdf(
+        items: items,
+        staffName: staffName,
+        staffEmail: staffEmail,
+      );
+      final ok = await FileSaver.previewPdf(bytes);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(ok
+                ? t.pick('Opening document for printing...', 'Membuka dokumen untuk cetakan...')
+                : t.pick('Failed to open print preview.', 'Gagal membuka paparan cetak.')),
+            backgroundColor: ok ? AppColors.forest : AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${t.pick('Error opening print preview', 'Ralat membuka cetakan')}: $e'),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final inspectionsAsync = ref.watch(staffInspectionsProvider);
+    final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
+    final t = ref.watch(translationsProvider);
+    final user = ref.watch(currentUserProvider) ?? const AsyncValue.data(null).value;
+    final staffName = user?.name ?? 'Staff Inspector';
+    final staffEmail = user?.email ?? '';
+
+    final items = inspectionsAsync.value ?? [];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F3ED), // Cream background
+      backgroundColor: isDark ? const Color(0xFF0D1612) : AppColors.beige,
       appBar: AppBar(
-        title: const Text('Reports', style: TextStyle(fontFamily: 'Serif', fontWeight: FontWeight.bold, color: AppColors.forest)),
+        title: Text(
+          t.reports,
+          style: TextStyle(
+            fontFamily: 'Serif',
+            fontWeight: FontWeight.bold,
+            color: isDark ? Colors.white : AppColors.forest,
+          ),
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
         automaticallyImplyLeading: false,
+        actions: [
+          if (_isProcessing)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12),
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else ...[
+            IconButton(
+              tooltip: t.printReport,
+              icon: Icon(
+                Icons.print_rounded,
+                color: isDark ? AppColors.mint : AppColors.forest,
+              ),
+              onPressed: items.isEmpty
+                  ? null
+                  : () => _handlePrint(items, staffName, staffEmail),
+            ),
+            IconButton(
+              tooltip: t.saveAsPdf,
+              icon: Icon(
+                Icons.picture_as_pdf_rounded,
+                color: isDark ? AppColors.mint : AppColors.forest,
+              ),
+              onPressed: items.isEmpty
+                  ? null
+                  : () => _handleSaveAsPdf(items, staffName, staffEmail),
+            ),
+          ],
+          const SizedBox(width: 8),
+        ],
       ),
       body: inspectionsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => Center(child: Text('Error loading reports: $err')),
-        data: (items) {
+        error: (err, stack) => Center(child: Text('${t.pick('Error loading reports', 'Ralat memuatkan laporan')}: $err')),
+        data: (inspections) {
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              _KpiRow(items: items),
+              _KpiRow(items: inspections),
               const SizedBox(height: 20),
-              _QualityPieCard(items: items),
+              _QualityPieCard(items: inspections),
               const SizedBox(height: 16),
-              _WeeklyBarCard(items: items),
+              _WeeklyBarCard(items: inspections),
             ],
           );
         },
       ),
-      bottomNavigationBar: const _BottomNav(current: 'reports'),
+      bottomNavigationBar: const StaffBottomNav(current: 'reports'),
     );
   }
 }
 
-class _KpiRow extends StatelessWidget {
+class _KpiRow extends ConsumerWidget {
   final List<InspectionModel> items;
   const _KpiRow({required this.items});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translationsProvider);
     final good = items.where((i) => i.isGood).length;
-    final defective = items.where((i) => !i.isGood).length;
     final rate = items.isEmpty ? 0.0 : (good / items.length * 100);
 
     return Row(
       children: [
-        Expanded(child: _KpiCard('Total', '${items.length}', Icons.list_alt_rounded, AppColors.mint, AppColors.forest)),
+        Expanded(child: _KpiCard(t.total, '${items.length}', Icons.list_alt_rounded, AppColors.mint, AppColors.forest)),
         const SizedBox(width: 12),
-        Expanded(child: _KpiCard('Good', '$good', Icons.check_circle_outline_rounded, AppColors.successLight, AppColors.success)),
+        Expanded(child: _KpiCard(t.good, '$good', Icons.check_circle_outline_rounded, AppColors.successLight, AppColors.success)),
         const SizedBox(width: 12),
-        Expanded(child: _KpiCard('Good Rate', '${rate.toStringAsFixed(1)}%', Icons.trending_up_rounded, const Color(0xFFDBEAFE), const Color(0xFF1E40AF))),
+        Expanded(child: _KpiCard(t.pick('Good Rate', 'Kadar Baik'), '${rate.toStringAsFixed(1)}%', Icons.trending_up_rounded, const Color(0xFFDBEAFE), const Color(0xFF1E40AF))),
       ],
     );
   }
@@ -73,67 +218,118 @@ class _KpiCard extends StatelessWidget {
   const _KpiCard(this.label, this.value, this.icon, this.bg, this.fg);
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 36, height: 36,
-              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
-              child: Icon(icon, color: fg, size: 18),
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: AppDecorations.glossyCard(
+        borderRadius: BorderRadius.circular(16),
+        borderColor: AppColors.beigeBorder,
+        elevated: true,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: [
+                BoxShadow(color: fg.withValues(alpha: 0.12), blurRadius: 4, offset: const Offset(0, 1)),
+              ],
             ),
-            const SizedBox(height: 10),
-            Text(value, style: AppTextStyles.headlineMedium.copyWith(color: AppColors.slate, fontSize: 22)),
-            Text(label, style: AppTextStyles.bodySmall.copyWith(color: AppColors.slate.withOpacity(0.55))),
-          ],
-        ),
-      );
+            child: Icon(icon, color: fg, size: 18),
+          ),
+          const SizedBox(height: 10),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: AppTextStyles.headlineMedium.copyWith(
+                color: isDark ? Colors.white : AppColors.slate,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: AppTextStyles.bodySmall.copyWith(
+              color: isDark ? Colors.white60 : AppColors.slate.withValues(alpha: 0.55),
+              fontSize: 11,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _QualityPieCard extends StatelessWidget {
+class _QualityPieCard extends ConsumerWidget {
   final List<InspectionModel> items;
   const _QualityPieCard({required this.items});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = ref.watch(translationsProvider);
     final good = items.where((i) => i.status == InspectionStatus.good).length;
-    final minor = items.where((i) => i.status == InspectionStatus.minorDefect).length;
-    final def = items.where((i) => i.status == InspectionStatus.defective).length;
-    final rejected = items.where((i) => i.status == InspectionStatus.rejected).length;
+    final ripe = items.where((i) => i.status == InspectionStatus.ripe).length;
+    final unripe = items.where((i) => i.status == InspectionStatus.unripe).length;
+    final rotten = items.where((i) => i.status == InspectionStatus.rotten).length;
 
     final sections = [
-      PieChartSectionData(value: good.toDouble(), color: AppColors.chartBlue, title: '', radius: 55),
-      PieChartSectionData(value: minor.toDouble(), color: AppColors.chartGreen, title: '', radius: 55),
-      PieChartSectionData(value: def.toDouble(), color: AppColors.chartOrange, title: '', radius: 55),
-      PieChartSectionData(value: rejected.toDouble(), color: AppColors.chartRed, title: '', radius: 55),
+      PieChartSectionData(value: good.toDouble(), color: AppColors.chartBlue, title: '', radius: 40),
+      PieChartSectionData(value: ripe.toDouble(), color: AppColors.chartGreen, title: '', radius: 40),
+      PieChartSectionData(value: unripe.toDouble(), color: AppColors.chartOrange, title: '', radius: 40),
+      PieChartSectionData(value: rotten.toDouble(), color: AppColors.chartRed, title: '', radius: 40),
     ];
 
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
+      padding: const EdgeInsets.all(18),
+      decoration: AppDecorations.glossyCard(
+        borderRadius: BorderRadius.circular(16),
+        borderColor: AppColors.beigeBorder,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Quality Distribution', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
+          Text(
+            t.qualityDistribution,
+            style: AppTextStyles.titleLarge.copyWith(
+              color: isDark ? Colors.white : AppColors.adminText,
+            ),
+          ),
           const SizedBox(height: 16),
           Row(
             children: [
               SizedBox(
-                height: 160,
-                width: 160,
-                child: PieChart(PieChartData(sections: sections.where((s) => s.value > 0).toList(), centerSpaceRadius: 40, sectionsSpace: 2)),
+                height: 130,
+                width: 130,
+                child: PieChart(
+                  PieChartData(
+                    sections: sections.where((s) => s.value > 0).toList(),
+                    centerSpaceRadius: 30,
+                    sectionsSpace: 2,
+                  ),
+                ),
               ),
-              const SizedBox(width: 20),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _Legend('Good', AppColors.chartBlue, good),
-                    _Legend('Minor Defect', AppColors.chartGreen, minor),
-                    _Legend('Defective', AppColors.chartOrange, def),
-                    _Legend('Rejected', AppColors.chartRed, rejected),
+                    _Legend(t.good, AppColors.chartBlue, good, isDark),
+                    _Legend(t.ripe, AppColors.chartGreen, ripe, isDark),
+                    _Legend(t.unripe, AppColors.chartOrange, unripe, isDark),
+                    _Legend(t.rotten, AppColors.chartRed, rotten, isDark),
                   ],
                 ),
               ),
@@ -149,7 +345,8 @@ class _Legend extends StatelessWidget {
   final String label;
   final Color color;
   final int count;
-  const _Legend(this.label, this.color, this.count);
+  final bool isDark;
+  const _Legend(this.label, this.color, this.count, this.isDark);
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -158,19 +355,35 @@ class _Legend extends StatelessWidget {
           children: [
             Container(width: 10, height: 10, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
             const SizedBox(width: 8),
-            Expanded(child: Text(label, style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted))),
-            Text('$count', style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminText, fontWeight: FontWeight.w600)),
+            Expanded(
+              child: Text(
+                label,
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                ),
+              ),
+            ),
+            Text(
+              '$count',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: isDark ? Colors.white : AppColors.adminText,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
       );
 }
 
-class _WeeklyBarCard extends StatelessWidget {
+class _WeeklyBarCard extends ConsumerWidget {
   final List<InspectionModel> items;
   const _WeeklyBarCard({required this.items});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = ref.watch(translationsProvider);
+
     // Group by day of week
     final Map<int, int> byDay = {};
     for (final i in items) {
@@ -182,125 +395,85 @@ class _WeeklyBarCard extends StatelessWidget {
       final day = i + 1;
       return BarChartGroupData(
         x: i,
-        barRods: [BarChartRodData(toY: (byDay[day] ?? 0).toDouble(), color: AppColors.forest, width: 14, borderRadius: const BorderRadius.vertical(top: Radius.circular(6)))],
+        barRods: [
+          BarChartRodData(
+            toY: (byDay[day] ?? 0).toDouble(),
+            color: isDark ? AppColors.mint : AppColors.forest,
+            width: 14,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+          )
+        ],
       );
     });
 
-    final days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final days = t.isMalay
+        ? ['I', 'S', 'R', 'K', 'J', 'S', 'A']
+        : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
+      decoration: AppDecorations.glossyCard(
+        borderRadius: BorderRadius.circular(16),
+        borderColor: AppColors.beigeBorder,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Weekly Activity', style: AppTextStyles.titleLarge.copyWith(color: AppColors.adminText)),
+          Text(
+            t.pick('Weekly Activity', 'Aktiviti Mingguan'),
+            style: AppTextStyles.titleLarge.copyWith(
+              color: isDark ? Colors.white : AppColors.adminText,
+            ),
+          ),
           const SizedBox(height: 20),
           SizedBox(
             height: 160,
-            child: BarChart(BarChartData(
-              barGroups: groups,
-              gridData: FlGridData(drawVerticalLine: false, horizontalInterval: 5, getDrawingHorizontalLine: (_) => FlLine(color: AppColors.border, strokeWidth: 1)),
-              borderData: FlBorderData(show: false),
-              titlesData: FlTitlesData(
-                leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 28, getTitlesWidget: (v, _) => Text('${v.toInt()}', style: const TextStyle(fontSize: 10, color: AppColors.adminTextFaint)))),
-                rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                bottomTitles: AxisTitles(sideTitles: SideTitles(
-                  showTitles: true, reservedSize: 22,
-                  getTitlesWidget: (v, _) => Text(days[v.toInt()], style: const TextStyle(fontSize: 11, color: AppColors.adminTextMuted)),
-                )),
+            child: BarChart(
+              BarChartData(
+                barGroups: groups,
+                gridData: FlGridData(
+                  drawVerticalLine: false,
+                  horizontalInterval: 5,
+                  getDrawingHorizontalLine: (_) => FlLine(
+                    color: isDark ? Colors.white10 : AppColors.border,
+                    strokeWidth: 1,
+                  ),
+                ),
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 28,
+                      getTitlesWidget: (v, _) => Text(
+                        '${v.toInt()}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: isDark ? Colors.white38 : AppColors.adminTextFaint,
+                        ),
+                      ),
+                    ),
+                  ),
+                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 22,
+                      getTitlesWidget: (v, _) => Text(
+                        days[v.toInt()],
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            )),
+            ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _BottomNav extends StatelessWidget {
-  final String current;
-  const _BottomNav({required this.current});
-
-  @override
-  Widget build(BuildContext context) {
-    final items = [
-      ['home', 'Home', AppRoutes.staffHome],
-      ['history', 'History', AppRoutes.history],
-      ['scan', 'Scan', AppRoutes.camera],
-      ['reports', 'Reports', AppRoutes.analytics],
-      ['profile', 'Profile', AppRoutes.profile],
-    ];
-    final icons = {
-      'home': Icons.home_rounded,
-      'history': Icons.history_rounded,
-      'scan': Icons.qr_code_scanner_rounded,
-      'reports': Icons.bar_chart_rounded,
-      'profile': Icons.person_rounded,
-    };
-
-    return Container(
-      height: 72 + MediaQuery.of(context).padding.bottom,
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: items.map((item) {
-          final isScan = item[0] == 'scan';
-          final isActive = current == item[0];
-          if (isScan) {
-            return GestureDetector(
-              onTap: () => context.go(item[2]),
-              child: Container(
-                transform: Matrix4.translationValues(0, -16, 0),
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: AppColors.forest,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 4),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.forest.withValues(alpha: 0.3),
-                      blurRadius: 12,
-                      offset: const Offset(0, 6),
-                      spreadRadius: 2,
-                    )
-                  ],
-                ),
-                child: const Icon(Icons.qr_code_scanner_rounded, color: AppColors.mint, size: 32),
-              ),
-            );
-          }
-
-          return GestureDetector(
-            onTap: () => context.go(item[2]),
-            behavior: HitTestBehavior.opaque,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: isActive ? AppColors.mint : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icons[item[0]], color: isActive ? AppColors.forest : AppColors.slate.withOpacity(0.45), size: 22),
-                ),
-                const SizedBox(height: 2),
-                Text(item[1],
-                    style: AppTextStyles.bodySmall.copyWith(
-                        color: isActive ? AppColors.forest : AppColors.slate.withOpacity(0.45),
-                        fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                        fontSize: 10)),
-              ],
-            ),
-          );
-        }).toList(),
       ),
     );
   }

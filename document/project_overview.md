@@ -18,7 +18,7 @@ AgroGrade is an intelligent, cross-platform agricultural quality control and man
 * **Inventory Matrix**: Live stock level tracking across multiple warehouse locations with CRUD capabilities (create, read, update, delete) and supplier association.
 * **User Permissions**: Role-based access control (Admin vs. Staff) with account activation/deactivation toggles and custom warnings regarding Firebase Auth account limits.
 * **System Settings**: Configurable thresholds (minimum confidence levels), AI model version targeting, maintenance modes, and supported fruit registers.
-* **Diagnostics & Debug Console**: Live database ping test (Firestore & Auth connectivity) and an interactive log viewer pulling all button-press and async action events in real-time.
+* **Diagnostics & Debug Console**: Live database ping test (Firestore & Auth connectivity) and standard output debug logging (via debugPrint) for real-time console tracing.
 
 ### 3. Reporting & Export Module
 * **CSV Export**: Downloads a standard RFC 4180-compliant comma-separated value spreadsheet.
@@ -68,6 +68,7 @@ To keep database queries fast and optimize Firebase read costs, AgroGrade utiliz
 erDiagram
     users ||--o{ inspections : inspects
     suppliers ||--o{ inspections : supplies
+    suppliers ||--o{ inventory : supplies
     
     users {
         string uid PK
@@ -102,6 +103,15 @@ erDiagram
         int totalInspections
         timestamp createdAt
     }
+    
+    inventory {
+        string id PK
+        string fruit
+        string location
+        int qty
+        string supplierId FK
+        string supplierName
+    }
 ```
 
 ---
@@ -117,6 +127,6 @@ erDiagram
 ## ⚙️ Development Guidelines
 
 1. **Version Management**: Any code changes must accompany an increment to the build and version strings in `pubspec.yaml` and the Login Screen footer. 
-   * **Current Version**: `v1.1.7 · Build 2026.05.27.13`
+   * **Current Version**: `v1.1.10 · Build 2026.05.27 22:53 (16)`
 2. **Interactive Logging**: All buttons, forms, and network requests must write structured prints to the debug log console (e.g., `[UserManagementScreen] Action: "Add User" clicked.`).
 3. **Async Integrity**: Always catch async errors with a `try/catch` and present clean error alerts via `ScaffoldMessenger` context instead of allowing crashes.

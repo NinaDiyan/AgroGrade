@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:typed_data';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:tflite_flutter/tflite_flutter.dart';
@@ -11,12 +11,16 @@ class AiService {
 
   static bool get isInitialized => _isInitialised;
 
-  // ── Label map (Kaggle dataset labels) ─────────────────────────────────────
+  // ── Label map ──────────
   static const List<String> _labels = [
-    'fresh_apple',   'fresh_banana',   'fresh_bitter_gourd',
-    'fresh_capsicum', 'fresh_orange',  'fresh_tomato',
-    'stale_apple',   'stale_banana',   'stale_bitter_gourd',
-    'stale_capsicum', 'stale_orange',  'stale_tomato',
+    'banana_good',
+    'banana_ripe',
+    'banana_rotten',
+    'banana_unripe',
+    'oren_good',
+    'oren_ripe',
+    'oren_rotten',
+    'oren_unripe',
   ];
 
   static const int _inputSize = 224;
@@ -42,56 +46,111 @@ class AiService {
 
   static Future<FruitClassification?> classifyBytes(Uint8List bytes) async {
     if (!_isInitialised || _interpreter == null) {
-      return _mockResult();
+      debugPrint(
+        '[AiService] Model not loaded or inactive. Using smart visual color analysis.',
+      );
+      return FruitColorAnalyzer.analyzeImageBytes(bytes);
     }
 
     try {
       final decoded = img.decodeImage(bytes);
-      if (decoded == null) return null;
-      final resized = img.copyResize(decoded, width: _inputSize, height: _inputSize);
+      if (decoded == null) {
+        return FruitColorAnalyzer.analyzeImageBytes(bytes);
+      }
+      final resized = img.copyResize(
+        decoded,
+        width: _inputSize,
+        height: _inputSize,
+      );
       final input = _imageToInput(resized);
-      final output = List.filled(_labels.length, 0.0).reshape([1, _labels.length]);
+      final output = List.filled(
+        _labels.length,
+        0.0,
+      ).reshape([1, _labels.length]);
 
       _interpreter!.run(input, output);
 
-      final probs = (output[0] as List).cast<double>();
-      final maxIdx = probs.indexWhere((v) => v == probs.reduce((a, b) => a > b ? a : b));
+      final rawLogits = (output[0] as List).cast<double>();
+      final probs = _softmax(rawLogits);
+      final maxIdx = probs.indexWhere(
+        (v) => v == probs.reduce((a, b) => a > b ? a : b),
+      );
       final label = _labels[maxIdx];
       final confidence = probs[maxIdx];
 
-      return FruitClassification(
-        label: label,
-        confidence: confidence,
-        isFresh: label.startsWith('fresh_'),
-        fruitType: label.replaceAll('fresh_', '').replaceAll('stale_', '').replaceAll('_', ' '),
-      );
+      return _parseLabel(label, confidence);
     } catch (e) {
-      debugPrint('[AiService] Native inference error: $e');
-      return _mockResult();
+      debugPrint(
+        '[AiService] Native inference error: $e. Falling back to visual color analysis.',
+      );
+      return FruitColorAnalyzer.analyzeImageBytes(bytes);
     }
   }
 
+  /// Softmax normalisation for raw logits
+  static List<double> _softmax(List<double> logits) {
+    if (logits.isEmpty) return [];
+    final maxVal = logits.reduce((a, b) => a > b ? a : b);
+    final expVals = logits.map((z) => math.exp(z - maxVal)).toList();
+    final sumExp = expVals.reduce((a, b) => a + b);
+    if (sumExp == 0) return List.filled(logits.length, 1.0 / logits.length);
+    return expVals.map((e) => e / sumExp).toList();
+  }
+
+  /// Parse label format: "buah_status" → fruitType, ripeness, condition
+  static FruitClassification _parseLabel(String label, double confidence) {
+    final parts = label.split('_');
+    final fruitType = parts[0]; // "banana" atau "oren"
+    final status = parts
+        .sublist(1)
+        .join('_'); // "good", "ripe", "rotten", "unripe"
+
+    String ripeness;
+    String condition;
+
+    switch (status) {
+      case 'good':
+        ripeness = 'elok';
+        condition = 'elok';
+        break;
+      case 'ripe':
+        ripeness = 'matang';
+        condition = 'elok';
+        break;
+      case 'unripe':
+        ripeness = 'belum_matang';
+        condition = 'elok';
+        break;
+      case 'rotten':
+        ripeness = 'rosak';
+        condition = 'rosak';
+        break;
+      default:
+        ripeness = 'tidak_diketahui';
+        condition = 'tidak_diketahui';
+    }
+
+    return FruitClassification(
+      label: label,
+      confidence: confidence,
+      fruitType: fruitType.toLowerCase() == 'oren' ? 'Oren' : 'Pisang',
+      ripeness: ripeness,
+      condition: condition,
+    );
+  }
+
   static List<List<List<List<double>>>> _imageToInput(img.Image image) {
-    return List.generate(1, (_) =>
-      List.generate(_inputSize, (y) =>
-        List.generate(_inputSize, (x) {
+    return List.generate(
+      1,
+      (_) => List.generate(
+        _inputSize,
+        (y) => List.generate(_inputSize, (x) {
           final pixel = image.getPixel(x, y);
-          return [
-            pixel.r / 255.0,
-            pixel.g / 255.0,
-            pixel.b / 255.0,
-          ];
+          return [pixel.r / 255.0, pixel.g / 255.0, pixel.b / 255.0];
         }),
       ),
     );
   }
-
-  static FruitClassification _mockResult() => const FruitClassification(
-        label: 'fresh_apple',
-        confidence: 0.97,
-        isFresh: true,
-        fruitType: 'apple',
-      );
 
   static void dispose() {
     _interpreter?.close();

@@ -1,9 +1,10 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/router/app_router.dart';
+import '../../core/localization/language_provider.dart';
+import '../../core/localization/translations.dart';
 import '../../shared/models/user_model.dart';
 import 'auth_provider.dart';
 
@@ -78,25 +79,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       _passError = null;
     });
 
+    final t = ref.read(translationsProvider);
     final email = _emailCtrl.text.trim();
     final pass = _passCtrl.text;
 
     bool hasError = false;
 
     if (email.isEmpty) {
-      setState(() => _emailError = 'Username or Email is required');
+      setState(() => _emailError = t.pick('Username or Email is required', 'Nama pengguna atau Emel diperlukan'));
       hasError = true;
     } else if (email.contains('@') &&
         !RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email)) {
-      setState(() => _emailError = 'Please enter a valid email address');
+      setState(() => _emailError = t.pick('Please enter a valid email address', 'Sila masukkan alamat emel yang sah'));
       hasError = true;
     }
 
     if (pass.isEmpty) {
-      setState(() => _passError = 'Password is required');
+      setState(() => _passError = t.pick('Password is required', 'Kata laluan diperlukan'));
       hasError = true;
     } else if (pass.length < 6) {
-      setState(() => _passError = 'Password must be at least 6 characters');
+      setState(() => _passError = t.pick('Password must be at least 6 characters', 'Kata laluan mesti sekurang-kurangnya 6 aksara'));
       hasError = true;
     }
 
@@ -117,7 +119,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         context.go(AppRoutes.staffHome);
       }
     } else {
-      final error = ref.read(authProvider).error ?? 'Sign-in failed.';
+      final error = ref.read(authProvider).error ?? t.pick('Sign-in failed.', 'Log masuk gagal.');
       _showSnack(error);
     }
   }
@@ -136,103 +138,188 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.of(context).size.height;
-    final isCompact = screenHeight < 850;
+    final mediaQuery = MediaQuery.of(context);
+    final screenWidth = mediaQuery.size.width;
+    final screenHeight = mediaQuery.size.height;
+    final isDesktop = screenWidth >= 600;
+    final isCompact = screenHeight < 760;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = ref.watch(translationsProvider);
+    final currentLang = ref.watch(languageProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: isDark ? const Color(0xFF0D1612) : AppColors.beige,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SizedBox(height: isCompact ? 24 : 56),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: isDesktop ? 32 : 16,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Container(
+                  padding: isDesktop
+                      ? const EdgeInsets.symmetric(horizontal: 32, vertical: 32)
+                      : const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
+                  decoration: AppDecorations.glossyCard(
+                    borderRadius: BorderRadius.circular(24),
+                    borderColor: AppColors.beigeBorder,
+                    elevated: true,
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        top: 0,
+                        left: 20,
+                        right: 20,
+                        height: 1.5,
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            gradient: AppGradients.specularLine,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 4,
+                        right: 0,
+                        child: InkWell(
+                          onTap: () => ref.read(languageProvider.notifier).toggleLanguage(),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.08)
+                                  : AppColors.beigeDark.withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.14)
+                                    : AppColors.beigeBorder,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(currentLang.flag, style: const TextStyle(fontSize: 13)),
+                                const SizedBox(width: 5),
+                                Text(
+                                  currentLang == AppLanguage.english ? 'EN' : 'BM',
+                                  style: AppTextStyles.labelSmall.copyWith(
+                                    color: isDark ? AppColors.mint : AppColors.forest,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          if (!isDesktop) SizedBox(height: isCompact ? 8 : 14),
 
-              // ── Brand icon ─────────────────────────────────────────────
-              _BrandIcon(),
+                          // ── Brand icon ─────────────────────────────────────────────
+                          _BrandIcon(size: isCompact ? 84 : 96),
 
-              SizedBox(height: isCompact ? 16 : 28),
+                          SizedBox(height: isCompact ? 12 : 18),
 
-              // ── Title ──────────────────────────────────────────────────
-              Text(
-                'AgroGrade',
-                style: AppTextStyles.displayLarge.copyWith(
-                  color: AppColors.forest,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Smart quality inspection for fresh produce.',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.slate.withOpacity(0.6),
-                ),
-                textAlign: TextAlign.center,
-              ),
+                          // ── Title ──────────────────────────────────────────────────
+                          Text(
+                            'AgroGrade',
+                            style: AppTextStyles.displayLarge.copyWith(
+                              color: isDark ? Colors.white : AppColors.forest,
+                              fontSize: isCompact ? 24 : 28,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            t.pick('Smart quality inspection for fresh produce.', 'Pemeriksaan kualiti pintar untuk hasil segar.'),
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: isDark ? Colors.white60 : AppColors.slate.withValues(alpha: 0.6),
+                              fontSize: 13,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
 
-              SizedBox(height: isCompact ? 20 : 36),
+                          SizedBox(height: isCompact ? 16 : 24),
 
-              // ── Role tab selector ──────────────────────────────────────
-              _RoleTabBar(controller: _tabController),
+                          // ── Role tab selector ──────────────────────────────────────
+                          _RoleTabBar(controller: _tabController, t: t),
 
-              SizedBox(height: isCompact ? 16 : 32),
+                          SizedBox(height: isCompact ? 14 : 20),
 
-              // ── Email field ───────────────────────────────────────────
-              _buildLabel('Email'),
-              const SizedBox(height: 8),
-              _buildEmailField(),
+                          // ── Email field ───────────────────────────────────────────
+                          _buildLabel(t.pick('Email', 'Emel')),
+                          const SizedBox(height: 6),
+                          _buildEmailField(t),
 
-              SizedBox(height: isCompact ? 12 : 16),
+                          SizedBox(height: isCompact ? 10 : 14),
 
-              // ── Password field ────────────────────────────────────────
-              _buildLabel('Password'),
-              const SizedBox(height: 8),
-              _buildPasswordField(),
+                          // ── Password field ────────────────────────────────────────
+                          _buildLabel(t.pick('Password', 'Kata Laluan')),
+                          const SizedBox(height: 6),
+                          _buildPasswordField(t),
 
-              SizedBox(height: isCompact ? 8 : 12),
+                          const SizedBox(height: 8),
 
-              // ── Forgot password ───────────────────────────────────────
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  'Forgot password?',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: AppColors.forest,
-                    fontWeight: FontWeight.w600,
+                          // ── Forgot password ───────────────────────────────────────
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              t.pick('Forgot password?', 'Lupa kata laluan?'),
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.forest,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+
+                          SizedBox(height: isCompact ? 16 : 22),
+
+                          // ── Sign in button ────────────────────────────────────────
+                          _SignInButton(isLoading: _isSigningIn, onPressed: _signIn, t: t),
+
+                          SizedBox(height: isCompact ? 14 : 18),
+
+                          // ── Footer hint ───────────────────────────────────────────
+                          TabBarView(
+                            controller: _tabController,
+                            physics: const NeverScrollableScrollPhysics(),
+                            children: [
+                              _footerText(
+                                t.pick('New inspector? ', 'Pemeriksa baharu? '),
+                                t.pick('Request access', 'Mohon akses'),
+                              ),
+                              _footerText(
+                                t.pick('Admin account issues? ', 'Masalah akaun admin? '),
+                                t.pick('Contact IT', 'Hubungi IT'),
+                              ),
+                            ],
+                          ).withHeight(26),
+
+                          const SizedBox(height: 16),
+                          Text(
+                            'v1.1.10 · Build 2026.05.27 22:53 (16)',
+                            style: TextStyle(
+                              color: AppColors.slate.withValues(alpha: 0.35),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w500,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
-
-              SizedBox(height: isCompact ? 20 : 28),
-
-              // ── Sign in button ────────────────────────────────────────
-              _SignInButton(isLoading: _isSigningIn, onPressed: _signIn),
-
-              SizedBox(height: isCompact ? 16 : 24),
-
-              // ── Footer hint ───────────────────────────────────────────
-              TabBarView(
-                controller: _tabController,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  _footerText('New inspector? ', 'Request access'),
-                  _footerText('Admin account issues? ', 'Contact IT'),
-                ],
-              ).withHeight(28),
-
-              const SizedBox(height: 24),
-              Text(
-                'v1.1.10 · Build 2026.05.27 22:53 (16)',
-                style: TextStyle(
-                  color: AppColors.slate.withValues(alpha: 0.35),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: 0.5,
-                ),
-              ),
-
-              SizedBox(height: isCompact ? 16 : 24),
-            ],
+            ),
           ),
         ),
       ),
@@ -244,76 +331,96 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     child: Text(
       text,
       style: AppTextStyles.bodySmall.copyWith(
-        color: AppColors.slate.withOpacity(0.65),
+        color: Theme.of(context).brightness == Brightness.dark
+            ? Colors.white70
+            : AppColors.slate.withValues(alpha: 0.75),
+        fontWeight: FontWeight.w500,
       ),
     ),
   );
 
-  Widget _buildEmailField() => TextField(
-    controller: _emailCtrl,
-    keyboardType: TextInputType.emailAddress,
-    textInputAction: TextInputAction.next,
-    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate),
-    decoration: InputDecoration(
-      prefixIcon: const Icon(
-        Icons.mail_outline_rounded,
-        size: 20,
-        color: Color(0xFF1B4332),
+  Widget _buildEmailField(AppTranslations t) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return TextField(
+      controller: _emailCtrl,
+      keyboardType: TextInputType.emailAddress,
+      textInputAction: TextInputAction.next,
+      style: AppTextStyles.bodyMedium.copyWith(color: isDark ? Colors.white : AppColors.slate),
+      decoration: InputDecoration(
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        prefixIcon: Icon(
+          Icons.mail_outline_rounded,
+          size: 19,
+          color: isDark ? AppColors.mint : const Color(0xFF1B4332),
+        ),
+        hintText: t.pick('Enter Email or Username', 'Masukkan Emel atau Nama Pengguna'),
+        hintStyle: AppTextStyles.bodyMedium.copyWith(
+          color: isDark ? Colors.white38 : AppColors.slate.withValues(alpha: 0.35),
+        ),
+        errorText: _emailError,
       ),
-      hintText: 'Enter Email or Username',
-      hintStyle: AppTextStyles.bodyMedium.copyWith(
-        color: AppColors.slate.withOpacity(0.35),
-      ),
-      errorText: _emailError,
-    ),
-  );
+    );
+  }
 
-  Widget _buildPasswordField() => TextField(
-    controller: _passCtrl,
-    obscureText: !_showPass,
-    textInputAction: TextInputAction.done,
-    onSubmitted: (_) => _signIn(),
-    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.slate),
-    decoration: InputDecoration(
-      prefixIcon: const Icon(
-        Icons.lock_outline_rounded,
-        size: 20,
-        color: Color(0xFF1B4332),
-      ),
-      hintText: 'Enter Password',
-      hintStyle: AppTextStyles.bodyMedium.copyWith(
-        color: AppColors.slate.withOpacity(0.35),
-      ),
-      errorText: _passError,
-      suffixIcon: IconButton(
-        icon: Icon(
-          _showPass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-          size: 20,
-          color: AppColors.slate.withOpacity(0.5),
+  Widget _buildPasswordField(AppTranslations t) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return TextField(
+      controller: _passCtrl,
+      obscureText: !_showPass,
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _signIn(),
+      style: AppTextStyles.bodyMedium.copyWith(color: isDark ? Colors.white : AppColors.slate),
+      decoration: InputDecoration(
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        prefixIcon: Icon(
+          Icons.lock_outline_rounded,
+          size: 19,
+          color: isDark ? AppColors.mint : const Color(0xFF1B4332),
         ),
-        onPressed: () => setState(() => _showPass = !_showPass),
+        hintText: t.pick('Enter Password', 'Masukkan Kata Laluan'),
+        hintStyle: AppTextStyles.bodyMedium.copyWith(
+          color: isDark ? Colors.white38 : AppColors.slate.withValues(alpha: 0.35),
+        ),
+        errorText: _passError,
+        suffixIcon: IconButton(
+          icon: Icon(
+            _showPass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+            size: 19,
+            color: isDark ? Colors.white60 : AppColors.slate.withValues(alpha: 0.5),
+          ),
+          onPressed: () => setState(() => _showPass = !_showPass),
+        ),
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _footerText(String prefix, String action) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      Text(
-        prefix,
-        style: AppTextStyles.bodySmall.copyWith(
-          color: AppColors.slate.withOpacity(0.6),
+  Widget _footerText(String prefix, String action) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Center(
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: prefix,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: isDark ? Colors.white60 : AppColors.slate.withValues(alpha: 0.6),
+              ),
+            ),
+            TextSpan(
+              text: action,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: isDark ? AppColors.mint : AppColors.forest,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
+        textAlign: TextAlign.center,
       ),
-      Text(
-        action,
-        style: AppTextStyles.bodySmall.copyWith(
-          color: AppColors.forest,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    ],
-  );
+    );
+  }
 }
 
 // ──────────────────────────────────────────────
@@ -321,62 +428,74 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 // ──────────────────────────────────────────────
 
 class _BrandIcon extends StatelessWidget {
+  final double size;
+  const _BrandIcon({this.size = 96});
+
   @override
-  Widget _buildLogoHeader() => Container(
-    margin: const EdgeInsets.only(bottom: 24),
-    width: 115,
-    height: 115,
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
       boxShadow: [
         BoxShadow(
-          color: AppColors.forest.withOpacity(0.12),
+          color: AppColors.forest.withValues(alpha: 0.16),
           blurRadius: 20,
           offset: const Offset(0, 8),
         ),
       ],
+      border: Border.all(color: Colors.white, width: 3.5),
       image: const DecorationImage(
         image: AssetImage('assets/images/icon-agrograde.jpeg'),
         fit: BoxFit.cover,
       ),
     ),
   );
-  @override
-  Widget build(BuildContext context) => _buildLogoHeader();
 }
 
 class _RoleTabBar extends StatelessWidget {
   final TabController controller;
-  const _RoleTabBar({required this.controller});
+  final AppTranslations t;
+  const _RoleTabBar({required this.controller, required this.t});
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 48,
-    decoration: BoxDecoration(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: AppColors.border),
-    ),
-    child: TabBar(
-      controller: controller,
-      indicator: BoxDecoration(
-        color: AppColors.forest,
-        borderRadius: BorderRadius.circular(11),
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(3.5),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF13221A) : AppColors.beigeDark.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.1) : AppColors.beigeBorder),
       ),
-      indicatorSize: TabBarIndicatorSize.tab,
-      labelColor: AppColors.mint,
-      unselectedLabelColor: AppColors.slate.withOpacity(0.6),
-      labelStyle: AppTextStyles.titleMedium,
-      unselectedLabelStyle: AppTextStyles.bodyMedium,
-      dividerColor: Colors.transparent,
-      tabs: const [
+      child: TabBar(
+        controller: controller,
+        indicator: BoxDecoration(
+          gradient: AppGradients.forestButton,
+          borderRadius: BorderRadius.circular(11),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x281B4332),
+              blurRadius: 8,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        indicatorSize: TabBarIndicatorSize.tab,
+        labelColor: AppColors.mint,
+        unselectedLabelColor: isDark ? Colors.white70 : AppColors.slate.withValues(alpha: 0.65),
+        labelStyle: AppTextStyles.titleMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+        unselectedLabelStyle: AppTextStyles.bodyMedium.copyWith(fontSize: 14),
+        dividerColor: Colors.transparent,
+      tabs: [
         Tab(
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.badge_outlined, size: 16),
-              SizedBox(width: 6),
-              Text('Staff'),
+              const Icon(Icons.badge_outlined, size: 16),
+              const SizedBox(width: 6),
+              Text(t.translateRole('staff')),
             ],
           ),
         ),
@@ -384,45 +503,59 @@ class _RoleTabBar extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.admin_panel_settings_outlined, size: 16),
-              SizedBox(width: 6),
-              Text('Admin'),
+              const Icon(Icons.admin_panel_settings_outlined, size: 16),
+              const SizedBox(width: 6),
+              Text(t.translateRole('admin')),
             ],
           ),
         ),
       ],
     ),
   );
+  }
 }
 
 class _SignInButton extends StatelessWidget {
   final bool isLoading;
   final VoidCallback onPressed;
-  const _SignInButton({required this.isLoading, required this.onPressed});
+  final AppTranslations t;
+  const _SignInButton({required this.isLoading, required this.onPressed, required this.t});
 
   @override
-  Widget build(BuildContext context) => SizedBox(
+  Widget build(BuildContext context) => Container(
     width: double.infinity,
-    height: 54,
-    child: ElevatedButton(
-      onPressed: isLoading ? null : onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.forest,
-        foregroundColor: AppColors.mint,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        elevation: isLoading ? 0 : 4,
-        shadowColor: AppColors.forest.withOpacity(0.35),
+    height: 50,
+    decoration: BoxDecoration(
+      gradient: AppGradients.forestButton,
+      borderRadius: BorderRadius.circular(14),
+      boxShadow: AppShadows.button,
+    ),
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: isLoading ? null : onPressed,
+        borderRadius: BorderRadius.circular(14),
+        splashColor: AppColors.mint.withValues(alpha: 0.2),
+        highlightColor: AppColors.mint.withValues(alpha: 0.1),
+        child: Center(
+          child: isLoading
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: AppColors.mint,
+                  ),
+                )
+              : Text(
+                  t.pick('Sign In', 'Log Masuk'),
+                  style: AppTextStyles.titleMedium.copyWith(
+                    color: AppColors.mint,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+        ),
       ),
-      child: isLoading
-          ? const SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: AppColors.mint,
-              ),
-            )
-          : Text('Sign In', style: AppTextStyles.titleMedium),
     ),
   );
 }

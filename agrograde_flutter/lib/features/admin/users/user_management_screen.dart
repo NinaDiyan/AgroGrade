@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/localization/translations.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../shared/models/user_model.dart';
 import '../../../core/providers/user_providers.dart';
@@ -10,7 +11,9 @@ class UserManagementScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final usersAsync = ref.watch(allUsersProvider);
+    final t = ref.watch(translationsProvider);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -30,15 +33,15 @@ class UserManagementScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'User Permissions',
+                        t.userPermissions,
                         style: AppTextStyles.headlineMedium.copyWith(
-                          color: AppColors.adminText,
+                          color: isDark ? Colors.white : AppColors.adminText,
                         ),
                       ),
                       Text(
-                        'Manage all user accounts',
+                        t.pick('Manage all user accounts', 'Urus semua akaun pengguna'),
                         style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.adminTextMuted,
+                          color: isDark ? Colors.white70 : AppColors.adminTextMuted,
                         ),
                       ),
                     ],
@@ -53,8 +56,8 @@ class UserManagementScreen extends ConsumerWidget {
                         _showAddStaffDialog(context);
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.forest,
-                        foregroundColor: Colors.white,
+                        backgroundColor: isDark ? AppColors.mint : AppColors.forest,
+                        foregroundColor: isDark ? AppColors.forestDark : Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -65,7 +68,7 @@ class UserManagementScreen extends ConsumerWidget {
                         minimumSize: Size.zero,
                       ),
                       icon: const Icon(Icons.person_add_rounded, size: 16),
-                      label: const Text('Add User'),
+                      label: Text(t.pick('Add User', 'Tambah Pengguna')),
                     ),
                   ),
                 ],
@@ -76,7 +79,7 @@ class UserManagementScreen extends ConsumerWidget {
           usersAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (err, stack) =>
-                Center(child: Text('Error loading accounts: $err')),
+                Center(child: Text('${t.pick('Error loading accounts', 'Ralat memuatkan akaun')}: $err', style: TextStyle(color: isDark ? Colors.white70 : null))),
             data: (users) {
               if (users.isEmpty) return _EmptyState();
               return LayoutBuilder(
@@ -121,30 +124,48 @@ InputDecoration _buildDialogFieldDecoration({
   required String label,
   required String placeholder,
   IconData? prefixIcon,
+  bool isDark = false,
 }) {
   return InputDecoration(
     labelText: label,
     hintText: placeholder,
-    labelStyle: const TextStyle(color: AppColors.adminTextMuted, fontSize: 13),
-    hintStyle: const TextStyle(color: AppColors.adminTextFaint, fontSize: 14),
+    labelStyle: TextStyle(
+      color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+      fontSize: 13,
+    ),
+    hintStyle: TextStyle(
+      color: isDark ? Colors.white38 : AppColors.adminTextFaint,
+      fontSize: 14,
+    ),
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     floatingLabelBehavior: FloatingLabelBehavior.always,
     filled: true,
-    fillColor: const Color(0xFFF9FAFB),
+    fillColor: isDark ? const Color(0xFF17291F) : const Color(0xFFF9FAFB),
     prefixIcon: prefixIcon != null
-        ? Icon(prefixIcon, color: AppColors.forest.withOpacity(0.8), size: 20)
+        ? Icon(
+            prefixIcon,
+            color: isDark ? AppColors.mint : AppColors.forest.withOpacity(0.8),
+            size: 20,
+          )
         : null,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: AppColors.adminBorder),
+      borderSide: BorderSide(
+        color: isDark ? AppColors.mint.withOpacity(0.2) : AppColors.adminBorder,
+      ),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: AppColors.adminBorder),
+      borderSide: BorderSide(
+        color: isDark ? AppColors.mint.withOpacity(0.2) : AppColors.adminBorder,
+      ),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: AppColors.forest, width: 2),
+      borderSide: BorderSide(
+        color: isDark ? AppColors.mint : AppColors.forest,
+        width: 2,
+      ),
     ),
     errorBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
@@ -165,28 +186,27 @@ class _UserGalleryCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = ref.watch(translationsProvider);
     final isAdmin = user.role == UserRole.admin;
-    final roleColor = isAdmin ? const Color(0xFF1D4ED8) : AppColors.forest;
-    final roleBgColor = isAdmin ? const Color(0xFFDBEAFE) : AppColors.mintLight;
+    final roleColor = isAdmin
+        ? (isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8))
+        : (isDark ? AppColors.mint : AppColors.forest);
+    final roleBgColor = isAdmin
+        ? (isDark ? const Color(0xFF1E3A8A) : const Color(0xFFDBEAFE))
+        : (isDark ? const Color(0xFF143823) : AppColors.mintLight);
     final statusColor = user.isActive
-        ? const Color(0xFF065F46)
-        : const Color(0xFF991B1B);
+        ? (isDark ? AppColors.mint : const Color(0xFF065F46))
+        : (isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B));
     final statusBgColor = user.isActive
-        ? AppColors.successLight
-        : const Color(0xFFFEE2E2);
+        ? (isDark ? const Color(0xFF143823) : AppColors.successLight)
+        : (isDark ? const Color(0xFF451A1A) : const Color(0xFFFEE2E2));
 
     return Container(
-      decoration: BoxDecoration(
-        color: AppColors.white,
+      decoration: AppDecorations.glossyCard(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.adminBorder),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        isDark: isDark,
+        elevated: true,
       ),
       child: Column(
         children: [
@@ -198,11 +218,11 @@ class _UserGalleryCard extends ConsumerWidget {
                 // Avatar
                 CircleAvatar(
                   radius: 32,
-                  backgroundColor: roleColor,
+                  backgroundColor: isDark ? const Color(0xFF1B382A) : roleColor,
                   child: Text(
                     user.initials,
                     style: AppTextStyles.headlineMedium.copyWith(
-                      color: Colors.white,
+                      color: isDark ? AppColors.mint : Colors.white,
                       fontSize: 22,
                       fontWeight: FontWeight.w600,
                     ),
@@ -213,7 +233,7 @@ class _UserGalleryCard extends ConsumerWidget {
                 Text(
                   user.name,
                   style: AppTextStyles.titleMedium.copyWith(
-                    color: AppColors.adminText,
+                    color: isDark ? Colors.white : AppColors.adminText,
                     fontWeight: FontWeight.w600,
                     fontSize: 16,
                   ),
@@ -226,7 +246,7 @@ class _UserGalleryCard extends ConsumerWidget {
                 Text(
                   user.email,
                   style: AppTextStyles.bodySmall.copyWith(
-                    color: AppColors.adminTextMuted,
+                    color: isDark ? Colors.white70 : AppColors.adminTextMuted,
                     fontSize: 12,
                   ),
                   textAlign: TextAlign.center,
@@ -248,7 +268,7 @@ class _UserGalleryCard extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        user.role.name.toUpperCase(),
+                        t.translateRole(user.role.name).toUpperCase(),
                         style: AppTextStyles.labelSmall.copyWith(
                           color: roleColor,
                           fontSize: 10,
@@ -280,7 +300,7 @@ class _UserGalleryCard extends ConsumerWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            user.isActive ? 'Active' : 'Inactive',
+                            user.isActive ? t.pick('Active', 'Aktif') : t.pick('Inactive', 'Tidak Aktif'),
                             style: AppTextStyles.labelSmall.copyWith(
                               color: statusColor,
                               fontSize: 10,
@@ -297,7 +317,10 @@ class _UserGalleryCard extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           // ── Divider ────────────────────────────────────────────
-          Container(height: 1, color: AppColors.adminBorder),
+          Container(
+            height: 1,
+            color: isDark ? AppColors.mint.withOpacity(0.12) : AppColors.adminBorder,
+          ),
           // ── Action buttons row ─────────────────────────────────
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -315,9 +338,9 @@ class _UserGalleryCard extends ConsumerWidget {
                       );
                     },
                     icon: const Icon(Icons.edit_outlined, size: 15),
-                    label: const Text('Edit', style: TextStyle(fontSize: 12)),
+                    label: Text(t.edit, style: const TextStyle(fontSize: 12)),
                     style: TextButton.styleFrom(
-                      foregroundColor: AppColors.adminTextMuted,
+                      foregroundColor: isDark ? Colors.white70 : AppColors.adminTextMuted,
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -325,7 +348,11 @@ class _UserGalleryCard extends ConsumerWidget {
                     ),
                   ),
                 ),
-                Container(width: 1, height: 24, color: AppColors.adminBorder),
+                Container(
+                  width: 1,
+                  height: 24,
+                  color: isDark ? AppColors.mint.withOpacity(0.12) : AppColors.adminBorder,
+                ),
                 Expanded(
                   child: TextButton.icon(
                     onPressed: () async {
@@ -348,7 +375,7 @@ class _UserGalleryCard extends ConsumerWidget {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Error: $e'),
+                              content: Text('${t.pick('Error', 'Ralat')}: $e'),
                               backgroundColor: AppColors.error,
                             ),
                           );
@@ -362,13 +389,13 @@ class _UserGalleryCard extends ConsumerWidget {
                       size: 15,
                     ),
                     label: Text(
-                      user.isActive ? 'Deactivate' : 'Activate',
+                      user.isActive ? t.pick('Deactivate', 'Nyahaktif') : t.pick('Activate', 'Aktifkan'),
                       style: const TextStyle(fontSize: 12),
                     ),
                     style: TextButton.styleFrom(
                       foregroundColor: user.isActive
-                          ? const Color(0xFFDC2626)
-                          : const Color(0xFF065F46),
+                          ? const Color(0xFFEF4444)
+                          : (isDark ? AppColors.mint : const Color(0xFF065F46)),
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -376,19 +403,23 @@ class _UserGalleryCard extends ConsumerWidget {
                     ),
                   ),
                 ),
-                Container(width: 1, height: 24, color: AppColors.adminBorder),
+                Container(
+                  width: 1,
+                  height: 24,
+                  color: isDark ? AppColors.mint.withOpacity(0.12) : AppColors.adminBorder,
+                ),
                 Expanded(
                   child: TextButton.icon(
                     onPressed: () {
                       debugPrint(
                         '[UserManagementScreen/UserCard] Action: "Delete" clicked for user: ${user.name} (${user.uid})',
                       );
-                      _confirmDelete(context, ref);
+                      _confirmDelete(context, ref, isDark);
                     },
                     icon: const Icon(Icons.delete_outline_rounded, size: 15),
-                    label: const Text('Delete', style: TextStyle(fontSize: 12)),
+                    label: Text(t.delete, style: const TextStyle(fontSize: 12)),
                     style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFFDC2626),
+                      foregroundColor: const Color(0xFFEF4444),
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -404,26 +435,36 @@ class _UserGalleryCard extends ConsumerWidget {
     );
   }
 
-  void _confirmDelete(BuildContext context, WidgetRef ref) {
+  void _confirmDelete(BuildContext context, WidgetRef ref, bool isDark) {
+    final t = ref.read(translationsProvider);
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete User?'),
+        backgroundColor: isDark ? const Color(0xFF14241B) : Colors.white,
+        title: Text(
+          t.pick('Delete User?', 'Padam Pengguna?'),
+          style: TextStyle(color: isDark ? Colors.white : AppColors.adminText),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Are you sure you want to delete "${user.name}"? This action cannot be undone.',
-              style: const TextStyle(fontSize: 14),
+              t.pick(
+                'Are you sure you want to delete "${user.name}"? This action cannot be undone.',
+                'Adakah anda pasti mahu memadam "${user.name}"? Tindakan ini tidak boleh dibatalkan.',
+              ),
+              style: TextStyle(fontSize: 14, color: isDark ? Colors.white70 : AppColors.adminText),
             ),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF2F2),
+                color: isDark ? const Color(0xFF3B1A1A) : const Color(0xFFFEF2F2),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFFCA5A5)),
+                border: Border.all(
+                  color: isDark ? const Color(0xFF7F1D1D) : const Color(0xFFFCA5A5),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -432,14 +473,14 @@ class _UserGalleryCard extends ConsumerWidget {
                     children: [
                       const Icon(
                         Icons.warning_amber_rounded,
-                        color: Color(0xFFB91C1C),
+                        color: Color(0xFFFCA5A5),
                         size: 18,
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'Firebase Auth Requirement',
+                        t.pick('Firebase Auth Requirement', 'Keperluan Firebase Auth'),
                         style: TextStyle(
-                          color: const Color(0xFF991B1B),
+                          color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
                         ),
@@ -448,10 +489,14 @@ class _UserGalleryCard extends ConsumerWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Deleting a user only removes their Firestore database profile. '
-                    'To completely delete the account and reuse their email (${user.email}), you MUST also manually delete this user from your Firebase Console under the "Authentication" tab.',
-                    style: const TextStyle(
-                      color: Color(0xFF7F1D1D),
+                    t.pick(
+                      'Deleting a user only removes their Firestore database profile. '
+                      'To completely delete the account and reuse their email (${user.email}), you MUST also manually delete this user from your Firebase Console under the "Authentication" tab.',
+                      'Memadam pengguna hanya membuang profil pangkalan data Firestore mereka. '
+                      'Untuk memadam akaun sepenuhnya dan menggunakan semula emel (${user.email}), anda MESTI turut memadam pengguna ini secara manual di Firebase Console bawah tab "Authentication".',
+                    ),
+                    style: TextStyle(
+                      color: isDark ? Colors.white70 : const Color(0xFF7F1D1D),
                       fontSize: 11,
                       height: 1.4,
                     ),
@@ -469,7 +514,10 @@ class _UserGalleryCard extends ConsumerWidget {
               );
               Navigator.pop(dialogContext);
             },
-            child: const Text('Cancel'),
+            child: Text(
+              t.cancel,
+              style: TextStyle(color: isDark ? Colors.white70 : AppColors.adminTextMuted),
+            ),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -492,7 +540,7 @@ class _UserGalleryCard extends ConsumerWidget {
                   Navigator.pop(dialogContext);
                   ScaffoldMessenger.of(dialogContext).showSnackBar(
                     SnackBar(
-                      content: Text('Error: $e'),
+                      content: Text('${t.pick('Error', 'Ralat')}: $e'),
                       backgroundColor: AppColors.error,
                     ),
                   );
@@ -503,7 +551,7 @@ class _UserGalleryCard extends ConsumerWidget {
               backgroundColor: const Color(0xFFDC2626),
               foregroundColor: Colors.white,
             ),
-            child: const Text('Delete'),
+            child: Text(t.delete),
           ),
         ],
       ),
@@ -543,257 +591,268 @@ class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    backgroundColor: Colors.white,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    titlePadding: const EdgeInsets.only(
-      left: 24,
-      right: 16,
-      top: 16,
-      bottom: 8,
-    ),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-    title: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  color: AppColors.forest,
-                  shape: BoxShape.circle,
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = ref.watch(translationsProvider);
+    return AlertDialog(
+      backgroundColor: isDark ? const Color(0xFF14241B) : Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      titlePadding: const EdgeInsets.only(
+        left: 24,
+        right: 16,
+        top: 16,
+        bottom: 8,
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+      title: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.mint : AppColors.forest,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.manage_accounts_rounded,
+                    color: isDark ? AppColors.forestDark : Colors.white,
+                    size: 22,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.manage_accounts_rounded,
-                  color: Colors.white,
-                  size: 22,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        t.pick('Edit User Account', 'Sunting Akaun Pengguna'),
+                        style: TextStyle(
+                          color: isDark ? Colors.white : AppColors.adminText,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        t.pick('Update user role and status details', 'Kemaskini peranan dan butiran status pengguna'),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: () => Navigator.pop(context),
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1F382B) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(8),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'Edit User Account',
-                      style: TextStyle(
-                        color: AppColors.adminText,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                      ),
+              child: Icon(
+                Icons.close_rounded,
+                color: isDark ? Colors.white70 : AppColors.adminText,
+                size: 20,
+              ),
+            ),
+          ),
+        ],
+      ),
+      content: Container(
+        width: double.maxFinite,
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _nameCtrl,
+                  decoration: _buildDialogFieldDecoration(
+                    label: t.pick('Username *', 'Nama Pengguna *'),
+                    placeholder: t.pick('Enter username', 'Masukkan nama pengguna'),
+                    prefixIcon: Icons.person_rounded,
+                    isDark: isDark,
+                  ),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: isDark ? Colors.white : AppColors.adminText,
+                  ),
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) {
+                      return t.pick('Please enter username', 'Sila masukkan nama pengguna');
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 18),
+                TextFormField(
+                  initialValue: widget.user.email,
+                  enabled: false,
+                  decoration: _buildDialogFieldDecoration(
+                    label: t.pick('Email Address', 'Alamat Emel'),
+                    placeholder: '',
+                    prefixIcon: Icons.email,
+                    isDark: isDark,
+                  ),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: isDark ? Colors.white60 : AppColors.adminTextMuted,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                DropdownButtonFormField<UserRole>(
+                  value: _selectedRole,
+                  decoration: _buildDialogFieldDecoration(
+                    label: t.pick('System Role *', 'Peranan Sistem *'),
+                    placeholder: t.pick('Select role', 'Pilih peranan'),
+                    prefixIcon: Icons.security,
+                    isDark: isDark,
+                  ),
+                  dropdownColor: isDark ? const Color(0xFF14241B) : Colors.white,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: isDark ? Colors.white : AppColors.adminText,
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: UserRole.admin,
+                      child: Text(t.translateRole('admin'), style: TextStyle(color: isDark ? Colors.white : AppColors.adminText)),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Update user role and status details',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.adminTextMuted,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    DropdownMenuItem(
+                      value: UserRole.staff,
+                      child: Text(t.translateRole('staff'), style: TextStyle(color: isDark ? Colors.white : AppColors.adminText)),
                     ),
                   ],
+                  onChanged: (val) {
+                    if (val != null) setState(() => _selectedRole = val);
+                  },
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF192C21) : const Color(0xFFF9FAFB),
+                    border: Border.all(
+                      color: isDark ? AppColors.mint.withOpacity(0.2) : AppColors.adminBorder,
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t.pick('Active Status', 'Status Aktif'),
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                color: isDark ? Colors.white : AppColors.adminText,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              t.pick('Deactivated users cannot log into the system.', 'Pengguna yang dinyahaktifkan tidak boleh log masuk ke sistem.'),
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: _isActive,
+                        activeColor: isDark ? AppColors.mint : AppColors.forest,
+                        onChanged: (val) => setState(() => _isActive = val),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(left: 24, right: 24, bottom: 20),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: isDark ? AppColors.mint : AppColors.forest,
+                    side: BorderSide(
+                      color: isDark ? AppColors.mint.withOpacity(0.4) : AppColors.forest,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  child: Text(
+                    t.cancel,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _loading ? null : _submit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isDark ? AppColors.mint : AppColors.forest,
+                    foregroundColor: isDark ? AppColors.forestDark : Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    elevation: 0,
+                  ),
+                  child: _loading
+                      ? SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: isDark ? AppColors.forestDark : Colors.white,
+                          ),
+                        )
+                      : Text(
+                          t.save,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
                 ),
               ),
             ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        InkWell(
-          onTap: () => Navigator.pop(context),
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3F4F6),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(
-              Icons.close_rounded,
-              color: AppColors.adminText,
-              size: 20,
-            ),
           ),
         ),
       ],
-    ),
-    content: Container(
-      width: double.maxFinite,
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _nameCtrl,
-                decoration: _buildDialogFieldDecoration(
-                  label: 'Username *',
-                  placeholder: 'Enter username',
-                  prefixIcon: Icons.person_rounded,
-                ),
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.adminText,
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Please enter username';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 18),
-              TextFormField(
-                initialValue: widget.user.email,
-                enabled: false,
-                decoration: _buildDialogFieldDecoration(
-                  label: 'Email Address',
-                  placeholder: '',
-                  prefixIcon: Icons.email,
-                ),
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.adminTextMuted,
-                ),
-              ),
-              const SizedBox(height: 18),
-              DropdownButtonFormField<UserRole>(
-                value: _selectedRole,
-                decoration: _buildDialogFieldDecoration(
-                  label: 'System Role *',
-                  placeholder: 'Select role',
-                  prefixIcon: Icons.security,
-                ),
-                dropdownColor: Colors.white,
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.adminText,
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: UserRole.admin,
-                    child: Text('Admin'),
-                  ),
-                  DropdownMenuItem(
-                    value: UserRole.staff,
-                    child: Text('Staff'),
-                  ),
-                ],
-                onChanged: (val) {
-                  if (val != null) setState(() => _selectedRole = val);
-                },
-              ),
-              const SizedBox(height: 18),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF9FAFB),
-                  border: Border.all(color: AppColors.adminBorder),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Active Status',
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.adminText,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Deactivated users cannot log into the system.',
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: AppColors.adminTextMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch(
-                      value: _isActive,
-                      activeColor: AppColors.forest,
-                      onChanged: (val) => setState(() => _isActive = val),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-          ),
-        ),
-      ),
-    ),
-    actions: [
-      Padding(
-        padding: const EdgeInsets.only(left: 24, right: 24, bottom: 20),
-        child: Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => Navigator.pop(context),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.forest,
-                  side: const BorderSide(color: AppColors.forest),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                child: const Text(
-                  'Cancel',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: ElevatedButton(
-                onPressed: _loading ? null : _submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.forest,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  elevation: 0,
-                ),
-                child: _loading
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text(
-                        'Save',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
+    );
+  }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
@@ -815,13 +874,15 @@ class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
       if (mounted) Navigator.pop(context);
     } catch (e) {
       debugPrint('[UserManagementScreen/EditUserDialog] Error: $e');
-      if (mounted)
+      if (mounted) {
+        final t = ref.read(translationsProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('${t.pick('Error', 'Ralat')}: $e'),
             backgroundColor: AppColors.error,
           ),
         );
+      }
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -829,14 +890,14 @@ class _EditUserDialogState extends ConsumerState<_EditUserDialog> {
 
 // ── Add Staff Dialog ─────────────────────────────────────────────────────────
 
-class _AddStaffDialog extends StatefulWidget {
+class _AddStaffDialog extends ConsumerStatefulWidget {
   const _AddStaffDialog();
 
   @override
-  State<_AddStaffDialog> createState() => _AddStaffDialogState();
+  ConsumerState<_AddStaffDialog> createState() => _AddStaffDialogState();
 }
 
-class _AddStaffDialogState extends State<_AddStaffDialog> {
+class _AddStaffDialogState extends ConsumerState<_AddStaffDialog> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
@@ -854,285 +915,301 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    backgroundColor: Colors.white,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    titlePadding: const EdgeInsets.only(
-      left: 24,
-      right: 16,
-      top: 16,
-      bottom: 8,
-    ),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-    title: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  color: AppColors.forest,
-                  shape: BoxShape.circle,
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = ref.watch(translationsProvider);
+    return AlertDialog(
+      backgroundColor: isDark ? const Color(0xFF14241B) : Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      titlePadding: const EdgeInsets.only(
+        left: 24,
+        right: 16,
+        top: 16,
+        bottom: 8,
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+      title: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.mint : AppColors.forest,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.group_add,
+                    color: isDark ? AppColors.forestDark : Colors.white,
+                    size: 22,
+                  ),
                 ),
-                child: const Icon(Icons.group_add, color: Colors.white, size: 22),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        t.pick('Add User Account', 'Tambah Akaun Pengguna'),
+                        style: TextStyle(
+                          color: isDark ? Colors.white : AppColors.adminText,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        t.pick('Create a new system user profile', 'Cipta profil pengguna sistem baharu'),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: () => Navigator.pop(context),
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1F382B) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(8),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'Add User Account',
-                      style: TextStyle(
-                        color: AppColors.adminText,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                      ),
+              child: Icon(
+                Icons.close_rounded,
+                color: isDark ? Colors.white70 : AppColors.adminText,
+                size: 20,
+              ),
+            ),
+          ),
+        ],
+      ),
+      content: Container(
+        width: double.maxFinite,
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _name,
+                  decoration: _buildDialogFieldDecoration(
+                    label: t.pick('Username *', 'Nama Pengguna *'),
+                    placeholder: t.pick('Enter username', 'Masukkan nama pengguna'),
+                    prefixIcon: Icons.person_rounded,
+                    isDark: isDark,
+                  ),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: isDark ? Colors.white : AppColors.adminText,
+                  ),
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) {
+                      return t.pick('Please enter username', 'Sila masukkan nama pengguna');
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 18),
+                TextFormField(
+                  controller: _email,
+                  decoration: _buildDialogFieldDecoration(
+                    label: t.pick('Email Address *', 'Alamat Emel *'),
+                    placeholder: t.pick('Enter email address', 'Masukkan alamat emel'),
+                    prefixIcon: Icons.email,
+                    isDark: isDark,
+                  ),
+                  keyboardType: TextInputType.emailAddress,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: isDark ? Colors.white : AppColors.adminText,
+                  ),
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) {
+                      return t.pick('Please enter email', 'Sila masukkan emel');
+                    }
+                    final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
+                    if (!regex.hasMatch(val.trim())) {
+                      return t.pick('Please enter a valid email', 'Sila masukkan emel yang sah');
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 18),
+                TextFormField(
+                  controller: _pass,
+                  obscureText: true,
+                  decoration: _buildDialogFieldDecoration(
+                    label: t.pick('Password *', 'Kata Laluan *'),
+                    placeholder: t.pick('Minimum 6 characters', 'Minimum 6 aksara'),
+                    prefixIcon: Icons.lock_rounded,
+                    isDark: isDark,
+                  ),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: isDark ? Colors.white : AppColors.adminText,
+                  ),
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) {
+                      return t.pick('Please enter password', 'Sila masukkan kata laluan');
+                    }
+                    if (val.trim().length < 6) {
+                      return t.pick('Password must be at least 6 characters', 'Kata laluan mesti sekurang-kurangnya 6 aksara');
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 18),
+                DropdownButtonFormField<UserRole>(
+                  value: _selectedRole,
+                  decoration: _buildDialogFieldDecoration(
+                    label: t.pick('System Role *', 'Peranan Sistem *'),
+                    placeholder: t.pick('Select role', 'Pilih peranan'),
+                    prefixIcon: Icons.security,
+                    isDark: isDark,
+                  ),
+                  dropdownColor: isDark ? const Color(0xFF14241B) : Colors.white,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: isDark ? Colors.white : AppColors.adminText,
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: UserRole.admin,
+                      child: Text(t.translateRole('admin'), style: TextStyle(color: isDark ? Colors.white : AppColors.adminText)),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Create a new system user profile',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.adminTextMuted,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    DropdownMenuItem(
+                      value: UserRole.staff,
+                      child: Text(t.translateRole('staff'), style: TextStyle(color: isDark ? Colors.white : AppColors.adminText)),
                     ),
                   ],
+                  onChanged: (val) {
+                    if (val != null) setState(() => _selectedRole = val);
+                  },
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF192C21) : const Color(0xFFF9FAFB),
+                    border: Border.all(
+                      color: isDark ? AppColors.mint.withOpacity(0.2) : AppColors.adminBorder,
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t.pick('Active Status', 'Status Aktif'),
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                color: isDark ? Colors.white : AppColors.adminText,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              t.pick('New accounts are active by default.', 'Akaun baharu aktif secara lalai.'),
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: _isActive,
+                        activeColor: isDark ? AppColors.mint : AppColors.forest,
+                        onChanged: (val) => setState(() => _isActive = val),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(left: 24, right: 24, bottom: 20),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: isDark ? AppColors.mint : AppColors.forest,
+                    side: BorderSide(
+                      color: isDark ? AppColors.mint.withOpacity(0.4) : AppColors.forest,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  child: Text(
+                    t.cancel,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _loading ? null : _submit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isDark ? AppColors.mint : AppColors.forest,
+                    foregroundColor: isDark ? AppColors.forestDark : Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    elevation: 0,
+                  ),
+                  child: _loading
+                      ? SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: isDark ? AppColors.forestDark : Colors.white,
+                          ),
+                        )
+                      : Text(
+                          t.pick('Create', 'Cipta'),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
                 ),
               ),
             ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        InkWell(
-          onTap: () => Navigator.pop(context),
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3F4F6),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(
-              Icons.close_rounded,
-              color: AppColors.adminText,
-              size: 20,
-            ),
           ),
         ),
       ],
-    ),
-    content: Container(
-      width: double.maxFinite,
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _name,
-                decoration: _buildDialogFieldDecoration(
-                  label: 'Username *',
-                  placeholder: 'Enter username',
-                  prefixIcon: Icons.person_rounded,
-                ),
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.adminText,
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Please enter username';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 18),
-              TextFormField(
-                controller: _email,
-                decoration: _buildDialogFieldDecoration(
-                  label: 'Email Address *',
-                  placeholder: 'Enter email address',
-                  prefixIcon: Icons.email,
-                ),
-                keyboardType: TextInputType.emailAddress,
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.adminText,
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Please enter email';
-                  }
-                  final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
-                  if (!regex.hasMatch(val.trim())) {
-                    return 'Please enter a valid email';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 18),
-              TextFormField(
-                controller: _pass,
-                obscureText: true,
-                decoration: _buildDialogFieldDecoration(
-                  label: 'Password *',
-                  placeholder: 'Minimum 6 characters',
-                  prefixIcon: Icons.lock_rounded,
-                ),
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.adminText,
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Please enter password';
-                  }
-                  if (val.trim().length < 6) {
-                    return 'Password must be at least 6 characters';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 18),
-              DropdownButtonFormField<UserRole>(
-                value: _selectedRole,
-                decoration: _buildDialogFieldDecoration(
-                  label: 'System Role *',
-                  placeholder: 'Select role',
-                  prefixIcon: Icons.security,
-                ),
-                dropdownColor: Colors.white,
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.adminText,
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: UserRole.admin,
-                    child: Text('Admin'),
-                  ),
-                  DropdownMenuItem(
-                    value: UserRole.staff,
-                    child: Text('Staff'),
-                  ),
-                ],
-                onChanged: (val) {
-                  if (val != null) setState(() => _selectedRole = val);
-                },
-              ),
-              const SizedBox(height: 18),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF9FAFB),
-                  border: Border.all(color: AppColors.adminBorder),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Active Status',
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.adminText,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'New accounts are active by default.',
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: AppColors.adminTextMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch(
-                      value: _isActive,
-                      activeColor: AppColors.forest,
-                      onChanged: (val) => setState(() => _isActive = val),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-          ),
-        ),
-      ),
-    ),
-    actions: [
-      Padding(
-        padding: const EdgeInsets.only(left: 24, right: 24, bottom: 20),
-        child: Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => Navigator.pop(context),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.forest,
-                  side: const BorderSide(color: AppColors.forest),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                child: const Text(
-                  'Cancel',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: ElevatedButton(
-                onPressed: _loading ? null : _submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.forest,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  elevation: 0,
-                ),
-                child: _loading
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text(
-                        'Create',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
+    );
+  }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
@@ -1155,11 +1232,15 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
     } catch (e) {
       debugPrint('[UserManagementScreen/AddStaffDialog] Error: $e');
       if (mounted) {
-        String errorMessage = 'Error: $e';
+        final t = ref.read(translationsProvider);
+        String errorMessage = '${t.pick('Error', 'Ralat')}: $e';
         if (e.toString().contains('email-already-in-use')) {
-          errorMessage =
-              'This email is already in use by another account in Firebase Authentication. '
-              'If you previously deleted this user, you must also manually delete their record from the Firebase Console (Authentication tab) before you can recreate it.';
+          errorMessage = t.pick(
+            'This email is already in use by another account in Firebase Authentication. '
+            'If you previously deleted this user, you must also manually delete their record from the Firebase Console (Authentication tab) before you can recreate it.',
+            'Emel ini sudah digunakan oleh akaun lain dalam Firebase Authentication. '
+            'Jika anda pernah memadam pengguna ini, anda mesti memadam rekodnya secara manual di Firebase Console (tab Authentication) sebelum menciptanya semula.',
+          );
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1175,33 +1256,37 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
 
 // ── Empty State ──────────────────────────────────────────────────────────────
 
-class _EmptyState extends StatelessWidget {
+class _EmptyState extends ConsumerWidget {
   @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      children: [
-        const SizedBox(height: 48),
-        Icon(
-          Icons.group_outlined,
-          size: 64,
-          color: AppColors.adminTextFaint.withValues(alpha: 0.5),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'No user accounts yet',
-          style: AppTextStyles.titleMedium.copyWith(
-            color: AppColors.adminTextMuted,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = ref.watch(translationsProvider);
+    return Center(
+      child: Column(
+        children: [
+          const SizedBox(height: 48),
+          Icon(
+            Icons.group_outlined,
+            size: 64,
+            color: isDark ? Colors.white38 : AppColors.adminTextFaint.withValues(alpha: 0.5),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Click "Add User" to create the first account.',
-          style: AppTextStyles.bodySmall.copyWith(
-            color: AppColors.adminTextFaint,
+          const SizedBox(height: 16),
+          Text(
+            t.pick('No user accounts yet', 'Tiada akaun pengguna lagi'),
+            style: AppTextStyles.titleMedium.copyWith(
+              color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+            ),
           ),
-          textAlign: TextAlign.center,
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 8),
+          Text(
+            t.pick('Click "Add User" to create the first account.', 'Tekan "Tambah Pengguna" untuk mencipta akaun pertama.'),
+            style: AppTextStyles.bodySmall.copyWith(
+              color: isDark ? Colors.white38 : AppColors.adminTextFaint,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
 }

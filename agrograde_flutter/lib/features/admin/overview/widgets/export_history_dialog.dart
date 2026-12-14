@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/localization/translations.dart';
 import '../../../../core/providers/inspection_providers.dart';
 import '../../../../core/services/file_saver/file_saver.dart';
 
@@ -12,34 +13,36 @@ class ExportHistoryDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final historyAsync = ref.watch(exportHistoryProvider);
+    final t = ref.watch(translationsProvider);
 
     return AlertDialog(
       titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
       contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
       actionsPadding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      backgroundColor: AppColors.white,
+      backgroundColor: isDark ? const Color(0xFF14241B) : AppColors.white,
       title: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: AppColors.mintLight,
+              color: isDark ? const Color(0xFF1A2E24) : AppColors.mintLight,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.history_rounded,
-              color: AppColors.forest,
+              color: isDark ? AppColors.mint : AppColors.forest,
               size: 22,
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Export History',
+              t.exportHistory,
               style: AppTextStyles.titleLarge.copyWith(
-                color: AppColors.adminText,
+                color: isDark ? Colors.white : AppColors.adminText,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -54,18 +57,23 @@ class ExportHistoryDialog extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'View previous exports. PDF exports can be previewed directly in the browser, and all files can be re-downloaded.',
-              style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextMuted),
+              t.pick(
+                'View previous exports. PDF exports can be previewed directly in the browser, and all files can be re-downloaded.',
+                'Lihat eksport terdahulu. Eksport PDF boleh dipratonton terus di pelayar, dan semua fail boleh dimuat turun semula.',
+              ),
+              style: AppTextStyles.bodySmall.copyWith(
+                color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+              ),
             ),
             const SizedBox(height: 16),
             Expanded(
               child: historyAsync.when(
-                loading: () => const Center(
-                  child: CircularProgressIndicator(color: AppColors.forest),
+                loading: () => Center(
+                  child: CircularProgressIndicator(color: isDark ? AppColors.mint : AppColors.forest),
                 ),
                 error: (err, stack) => Center(
                   child: Text(
-                    'Error loading export history: $err',
+                    t.pick('Error loading export history: $err', 'Ralat memuatkan sejarah eksport: $err'),
                     style: const TextStyle(color: AppColors.error),
                   ),
                 ),
@@ -75,20 +83,24 @@ class ExportHistoryDialog extends ConsumerWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.folder_open_rounded,
                             size: 64,
-                            color: AppColors.adminTextFaint,
+                            color: isDark ? Colors.white38 : AppColors.adminTextFaint,
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            'No exports found',
-                            style: AppTextStyles.titleMedium.copyWith(color: AppColors.adminTextMuted),
+                            t.pick('No exports found', 'Tiada eksport dijumpai'),
+                            style: AppTextStyles.titleMedium.copyWith(
+                              color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                            ),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Generated reports will appear here.',
-                            style: AppTextStyles.bodySmall.copyWith(color: AppColors.adminTextFaint),
+                            t.pick('Generated reports will appear here.', 'Laporan yang dijana akan muncul di sini.'),
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: isDark ? Colors.white38 : AppColors.adminTextFaint,
+                            ),
                           ),
                         ],
                       ),
@@ -99,7 +111,10 @@ class ExportHistoryDialog extends ConsumerWidget {
 
                   return ListView.separated(
                     itemCount: historyList.length,
-                    separatorBuilder: (context, index) => const Divider(height: 1, color: AppColors.adminBorder),
+                    separatorBuilder: (context, index) => Divider(
+                      height: 1,
+                      color: isDark ? AppColors.mint.withOpacity(0.12) : AppColors.adminBorder,
+                    ),
                     itemBuilder: (context, index) {
                       final item = historyList[index];
                       final id = item['id'] as String? ?? '';
@@ -116,7 +131,7 @@ class ExportHistoryDialog extends ConsumerWidget {
 
                       final dateStr = dateTime != null
                           ? DateFormat('MMM dd, yyyy HH:mm').format(dateTime)
-                          : 'Unknown Date';
+                          : t.pick('Unknown Date', 'Tarikh Tidak Diketahui');
 
                       // Format specific icon and background
                       IconData iconData;
@@ -126,18 +141,18 @@ class ExportHistoryDialog extends ConsumerWidget {
                       switch (format.toLowerCase()) {
                         case 'pdf':
                           iconData = Icons.picture_as_pdf_outlined;
-                          iconColor = const Color(0xFFDC2626);
-                          iconBgColor = const Color(0xFFFEE2E2);
+                          iconColor = isDark ? const Color(0xFFFCA5A5) : const Color(0xFFDC2626);
+                          iconBgColor = isDark ? const Color(0xFF451A1A) : const Color(0xFFFEE2E2);
                           break;
                         case 'xlsx':
                           iconData = Icons.table_view_outlined;
-                          iconColor = const Color(0xFF15803D);
-                          iconBgColor = const Color(0xFFDCFCE7);
+                          iconColor = isDark ? AppColors.mint : const Color(0xFF15803D);
+                          iconBgColor = isDark ? const Color(0xFF143823) : const Color(0xFFDCFCE7);
                           break;
                         default:
                           iconData = Icons.text_snippet_outlined;
-                          iconColor = const Color(0xFF0369A1);
-                          iconBgColor = const Color(0xFFE0F2FE);
+                          iconColor = isDark ? const Color(0xFF93C5FD) : const Color(0xFF0369A1);
+                          iconBgColor = isDark ? const Color(0xFF1E3A8A) : const Color(0xFFE0F2FE);
                           break;
                       }
 
@@ -170,7 +185,7 @@ class ExportHistoryDialog extends ConsumerWidget {
                                         Text(
                                           fileName,
                                           style: AppTextStyles.bodyMedium.copyWith(
-                                            color: AppColors.adminText,
+                                            color: isDark ? Colors.white : AppColors.adminText,
                                             fontWeight: FontWeight.w600,
                                           ),
                                           maxLines: 2,
@@ -178,9 +193,9 @@ class ExportHistoryDialog extends ConsumerWidget {
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          '$dateStr  •  $recordsCount records',
+                                          '$dateStr  •  $recordsCount ${t.pick('records', 'rekod')}',
                                           style: AppTextStyles.bodySmall.copyWith(
-                                            color: AppColors.adminTextMuted,
+                                            color: isDark ? Colors.white70 : AppColors.adminTextMuted,
                                           ),
                                         ),
                                       ],
@@ -194,39 +209,36 @@ class ExportHistoryDialog extends ConsumerWidget {
                                 children: [
                                   if (format.toLowerCase() == 'pdf') ...[
                                     TextButton.icon(
-                                      icon: const Icon(Icons.visibility_rounded, size: 16),
-                                      label: const Text('Preview'),
+                                      icon: Icon(Icons.visibility_rounded, size: 16, color: isDark ? AppColors.mint : AppColors.forest),
+                                      label: Text(t.pick('Preview', 'Pratonton'), style: TextStyle(color: isDark ? AppColors.mint : AppColors.forest)),
                                       style: TextButton.styleFrom(
-                                        foregroundColor: AppColors.forest,
                                         padding: const EdgeInsets.symmetric(horizontal: 8),
                                       ),
                                       onPressed: () {
-                                        _previewReport(context, fileData);
+                                        _previewReport(context, fileData, t);
                                       },
                                     ),
                                     const SizedBox(width: 8),
                                   ],
                                   TextButton.icon(
-                                    icon: const Icon(Icons.download_rounded, size: 16),
-                                    label: const Text('Download'),
+                                    icon: Icon(Icons.download_rounded, size: 16, color: isDark ? Colors.white70 : AppColors.adminText),
+                                    label: Text(t.pick('Download', 'Muat Turun'), style: TextStyle(color: isDark ? Colors.white70 : AppColors.adminText)),
                                     style: TextButton.styleFrom(
-                                      foregroundColor: AppColors.adminText,
                                       padding: const EdgeInsets.symmetric(horizontal: 8),
                                     ),
                                     onPressed: () {
-                                      _downloadReport(context, format, fileName, fileData);
+                                      _downloadReport(context, format, fileName, fileData, t);
                                     },
                                   ),
                                   const SizedBox(width: 8),
                                   TextButton.icon(
-                                    icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                                    label: const Text('Delete'),
+                                    icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
+                                    label: Text(t.delete, style: const TextStyle(color: Color(0xFFEF4444))),
                                     style: TextButton.styleFrom(
-                                      foregroundColor: AppColors.error,
                                       padding: const EdgeInsets.symmetric(horizontal: 8),
                                     ),
                                     onPressed: () {
-                                      _confirmDelete(context, id);
+                                      _confirmDelete(context, id, isDark, t);
                                     },
                                   ),
                                 ],
@@ -260,7 +272,7 @@ class ExportHistoryDialog extends ConsumerWidget {
                                   Text(
                                     fileName,
                                     style: AppTextStyles.bodyMedium.copyWith(
-                                      color: AppColors.adminText,
+                                      color: isDark ? Colors.white : AppColors.adminText,
                                       fontWeight: FontWeight.w600,
                                     ),
                                     maxLines: 1,
@@ -272,23 +284,23 @@ class ExportHistoryDialog extends ConsumerWidget {
                                       Text(
                                         dateStr,
                                         style: AppTextStyles.bodySmall.copyWith(
-                                          color: AppColors.adminTextMuted,
+                                          color: isDark ? Colors.white70 : AppColors.adminTextMuted,
                                         ),
                                       ),
                                       const SizedBox(width: 8),
                                       Container(
                                         width: 4,
                                         height: 4,
-                                        decoration: const BoxDecoration(
-                                          color: AppColors.adminTextFaint,
+                                        decoration: BoxDecoration(
+                                          color: isDark ? Colors.white38 : AppColors.adminTextFaint,
                                           shape: BoxShape.circle,
                                         ),
                                       ),
                                       const SizedBox(width: 8),
                                       Text(
-                                        '$recordsCount records',
+                                        '$recordsCount ${t.pick('records', 'rekod')}',
                                         style: AppTextStyles.bodySmall.copyWith(
-                                          color: AppColors.adminTextMuted,
+                                          color: isDark ? Colors.white70 : AppColors.adminTextMuted,
                                         ),
                                       ),
                                     ],
@@ -303,25 +315,25 @@ class ExportHistoryDialog extends ConsumerWidget {
                               children: [
                                 if (format.toLowerCase() == 'pdf') ...[
                                   IconButton(
-                                    tooltip: 'Preview PDF',
-                                    icon: const Icon(Icons.visibility_rounded, color: AppColors.forest, size: 20),
+                                    tooltip: t.pick('Preview PDF', 'Pratonton PDF'),
+                                    icon: Icon(Icons.visibility_rounded, color: isDark ? AppColors.mint : AppColors.forest, size: 20),
                                     onPressed: () {
-                                      _previewReport(context, fileData);
+                                      _previewReport(context, fileData, t);
                                     },
                                   ),
                                 ],
                                 IconButton(
-                                  tooltip: 'Download file',
-                                  icon: const Icon(Icons.download_rounded, color: AppColors.adminText, size: 20),
+                                  tooltip: t.pick('Download file', 'Muat turun fail'),
+                                  icon: Icon(Icons.download_rounded, color: isDark ? Colors.white70 : AppColors.adminText, size: 20),
                                   onPressed: () {
-                                    _downloadReport(context, format, fileName, fileData);
+                                    _downloadReport(context, format, fileName, fileData, t);
                                   },
                                 ),
                                 IconButton(
-                                  tooltip: 'Delete history entry',
-                                  icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error, size: 20),
+                                  tooltip: t.pick('Delete history entry', 'Padam rekod sejarah'),
+                                  icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 20),
                                   onPressed: () {
-                                    _confirmDelete(context, id);
+                                    _confirmDelete(context, id, isDark, t);
                                   },
                                 ),
                               ],
@@ -341,9 +353,9 @@ class ExportHistoryDialog extends ConsumerWidget {
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(
-            'Close',
+            t.close,
             style: TextStyle(
-              color: AppColors.adminTextMuted,
+              color: isDark ? Colors.white70 : AppColors.adminTextMuted,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -352,22 +364,22 @@ class ExportHistoryDialog extends ConsumerWidget {
     );
   }
 
-  void _previewReport(BuildContext context, String fileData) {
+  void _previewReport(BuildContext context, String fileData, AppTranslations t) {
     if (fileData.isEmpty) {
-      _showErrorSnackBar(context, 'No file content available to preview.');
+      _showErrorSnackBar(context, t.pick('No file content available to preview.', 'Tiada kandungan fail untuk dipratonton.'));
       return;
     }
     try {
       final bytes = base64Decode(fileData);
       FileSaver.previewPdf(bytes);
     } catch (e) {
-      _showErrorSnackBar(context, 'Error generating PDF preview: $e');
+      _showErrorSnackBar(context, t.pick('Error generating PDF preview: $e', 'Ralat menjana pratonton PDF: $e'));
     }
   }
 
-  void _downloadReport(BuildContext context, String format, String fileName, String fileData) async {
+  void _downloadReport(BuildContext context, String format, String fileName, String fileData, AppTranslations t) async {
     if (fileData.isEmpty) {
-      _showErrorSnackBar(context, 'No file content available to download.');
+      _showErrorSnackBar(context, t.pick('No file content available to download.', 'Tiada kandungan fail untuk dimuat turun.'));
       return;
     }
     try {
@@ -397,42 +409,57 @@ class ExportHistoryDialog extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              success ? 'File "$fileName" downloaded successfully!' : 'Failed to download file.',
+              success
+                  ? t.pick('File "$fileName" downloaded successfully!', 'Fail "$fileName" berjaya dimuat turun!')
+                  : t.pick('Failed to download file.', 'Gagal memuat turun fail.'),
             ),
             backgroundColor: success ? AppColors.forest : AppColors.error,
           ),
         );
       }
     } catch (e) {
-      _showErrorSnackBar(context, 'Error downloading file: $e');
+      _showErrorSnackBar(context, t.pick('Error downloading file: $e', 'Ralat memuat turun fail: $e'));
     }
   }
 
-  void _confirmDelete(BuildContext context, String id) {
+  void _confirmDelete(BuildContext context, String id, bool isDark, AppTranslations t) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF14241B) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Delete History Entry?'),
-        content: const Text('This will remove the entry from your history, but it won\'t affect the database records.'),
+        title: Text(
+          t.pick('Delete History Entry?', 'Padam Rekod Sejarah?'),
+          style: TextStyle(color: isDark ? Colors.white : AppColors.adminText),
+        ),
+        content: Text(
+          t.pick(
+            'This will remove the entry from your history, but it won\'t affect the database records.',
+            'Ini akan memadam rekod daripada sejarah anda, tanpa menjejaskan rekod pangkalan data.',
+          ),
+          style: TextStyle(color: isDark ? Colors.white70 : AppColors.adminTextMuted),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.adminTextMuted)),
+            child: Text(
+              t.cancel,
+              style: TextStyle(color: isDark ? Colors.white70 : AppColors.adminTextMuted),
+            ),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
             onPressed: () async {
               Navigator.pop(context); // Close confirm dialog
               try {
                 await FirebaseFirestore.instance.collection('exports').doc(id).delete();
               } catch (e) {
                 if (context.mounted) {
-                  _showErrorSnackBar(context, 'Error deleting history entry: $e');
+                  _showErrorSnackBar(context, t.pick('Error deleting history entry: $e', 'Ralat memadam rekod sejarah: $e'));
                 }
               }
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+            child: Text(t.delete, style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),

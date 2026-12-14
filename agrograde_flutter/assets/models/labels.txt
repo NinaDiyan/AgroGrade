@@ -1,0 +1,8 @@
+banana_good
+banana_ripe
+banana_rotten
+banana_unripe
+oren_good
+oren_ripe
+oren_rotten
+oren_unripe
