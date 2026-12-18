@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/router/app_router.dart';
 import '../../core/localization/language_provider.dart';
@@ -10,6 +11,17 @@ import 'auth_provider.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
+
+  static const String itWhatsAppPhone = '60172834833';
+
+  static Uri buildItWhatsAppUri({required bool isMalay, String? accountHint}) {
+    final trimmedHint = (accountHint ?? '').trim();
+    final baseMsg = isMalay
+        ? 'Assalamualaikum / Hai IT Support AgroGrade, saya perlukan bantuan berkaitan akaun log masuk saya.'
+        : 'Hello AgroGrade IT Support, I need assistance with my AgroGrade account.';
+    final text = trimmedHint.isEmpty ? baseMsg : '$baseMsg ($trimmedHint)';
+    return Uri.https('wa.me', '/$itWhatsAppPhone', {'text': text});
+  }
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -76,6 +88,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     }
     if (lower.contains('disabled')) {
       return 'Akaun telah disekat. Hubungi admin.';
+    }
+    if (lower.contains('placeholder email') || lower.contains('non-deliverable')) {
+      return 'Akaun ini menggunakan emel dalaman (contoh: @agrograde.com) yang tidak mempunyai peti masuk untuk menerima pautan reset. Sila hubungi IT melalui WhatsApp.';
+    }
+    if (lower.contains('disabled in firebase auth') || lower.contains('operation-not-allowed')) {
+      return 'Fungsi tetapan semula kata laluan dinyahaktifkan dalam Firebase Auth. Sila hubungi IT.';
+    }
+    if (lower.contains('quota exceeded') || lower.contains('quota-exceeded')) {
+      return 'Had penghantaran emel reset telah dicapai. Sila cuba lagi nanti atau hubungi IT.';
     }
     if (lower.contains('too many attempts')) {
       return 'Terlalu banyak percubaan. Sila cuba sebentar lagi.';
@@ -144,22 +165,57 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     }
   }
 
+  Future<void> _openItWhatsApp({String? accountHint}) async {
+    final t = ref.read(translationsProvider);
+    final uri = LoginScreen.buildItWhatsAppUri(
+      isMalay: t.isMalay,
+      accountHint: accountHint ?? _emailCtrl.text,
+    );
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        _showSnack(
+          t.pick(
+            'Unable to open WhatsApp. Please message IT Support at 017-283 4833.',
+            'Tidak dapat membuka WhatsApp. Sila mesej Sokongan IT di 017-283 4833.',
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('[LoginScreen] Failed to launch WhatsApp: $e');
+      if (mounted) {
+        _showSnack(
+          t.pick(
+            'Unable to open WhatsApp. Please message IT Support at 017-283 4833.',
+            'Tidak dapat membuka WhatsApp. Sila mesej Sokongan IT di 017-283 4833.',
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _showForgotPasswordDialog() async {
     debugPrint('[LoginScreen] Action: "Forgot password?" clicked.');
     final t = ref.read(translationsProvider);
+    final langCode = ref.read(languageProvider).code;
     final sentEmail = await showDialog<String>(
       context: context,
       builder: (_) => _ForgotPasswordDialog(
         initialInput: _emailCtrl.text.trim(),
         t: t,
+        languageCode: langCode,
         localizeError: _localizeAuthError,
+        onContactIt: (hint) => _openItWhatsApp(accountHint: hint),
       ),
     );
     if (!mounted || sentEmail == null) return;
     _showSnack(
       t.pick(
-        'Password reset link sent to $sentEmail. Please check your inbox.',
-        'Pautan tetapan semula kata laluan telah dihantar ke $sentEmail. Sila semak peti masuk anda.',
+        'Password reset link sent to $sentEmail. Please check your inbox and Spam/Junk folder.',
+        'Pautan tetapan semula kata laluan telah dihantar ke $sentEmail. Sila semak peti masuk dan folder Spam/Junk.',
       ),
       isError: false,
     );
@@ -441,25 +497,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   Widget _footerText(String prefix, String action) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: prefix,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: Text(
+              prefix,
               style: AppTextStyles.bodySmall.copyWith(
                 color: isDark ? Colors.white60 : AppColors.slate.withValues(alpha: 0.6),
               ),
+              overflow: TextOverflow.ellipsis,
             ),
-            TextSpan(
-              text: action,
-              style: AppTextStyles.bodySmall.copyWith(
-                color: isDark ? AppColors.mint : AppColors.forest,
-                fontWeight: FontWeight.w600,
+          ),
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: InkWell(
+              key: const ValueKey('contact_it_button'),
+              onTap: () => _openItWhatsApp(),
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+                child: Text(
+                  action,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: isDark ? AppColors.mint : AppColors.forest,
+                    fontWeight: FontWeight.w700,
+                    decoration: TextDecoration.underline,
+                    decorationColor: isDark ? AppColors.mint : AppColors.forest,
+                  ),
+                ),
               ),
             ),
-          ],
-        ),
-        textAlign: TextAlign.center,
+          ),
+        ],
       ),
     );
   }
@@ -605,12 +676,16 @@ class _SignInButton extends StatelessWidget {
 class _ForgotPasswordDialog extends ConsumerStatefulWidget {
   final String initialInput;
   final AppTranslations t;
+  final String languageCode;
   final String Function(String raw, AppTranslations t) localizeError;
+  final Future<void> Function(String accountHint) onContactIt;
 
   const _ForgotPasswordDialog({
     required this.initialInput,
     required this.t,
+    required this.languageCode,
     required this.localizeError,
+    required this.onContactIt,
   });
 
   @override
@@ -620,6 +695,7 @@ class _ForgotPasswordDialog extends ConsumerStatefulWidget {
 class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
   late final TextEditingController _resetCtrl;
   String? _dialogError;
+  String? _sentEmail;
   bool _isSending = false;
 
   @override
@@ -661,12 +737,18 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
       _isSending = true;
     });
 
-    final result = await ref.read(authProvider.notifier).sendPasswordResetEmail(input);
+    final result = await ref.read(authProvider.notifier).sendPasswordResetEmail(
+          input,
+          languageCode: widget.languageCode,
+        );
     if (!mounted) return;
 
     if (result.success) {
       debugPrint('[LoginScreen] Success: Password reset link sent to ${result.email}.');
-      Navigator.of(context).pop(result.email);
+      setState(() {
+        _isSending = false;
+        _sentEmail = result.email;
+      });
     } else {
       final errMsg = result.error ?? 'Failed to send reset email.';
       debugPrint('[LoginScreen] Error: Password reset failed. Message: $errMsg');
@@ -681,6 +763,7 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final t = widget.t;
+    final isSent = _sentEmail != null;
 
     return AlertDialog(
       backgroundColor: isDark ? const Color(0xFF14241B) : Colors.white,
@@ -688,13 +771,15 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
       title: Row(
         children: [
           Icon(
-            Icons.lock_reset_rounded,
+            isSent ? Icons.mark_email_read_rounded : Icons.lock_reset_rounded,
             color: isDark ? AppColors.mint : AppColors.forest,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              t.pick('Reset Password', 'Tetapkan Semula Kata Laluan'),
+              isSent
+                  ? t.pick('Reset Link Sent', 'Pautan Reset Dihantar')
+                  : t.pick('Reset Password', 'Tetapkan Semula Kata Laluan'),
               style: AppTextStyles.titleMedium.copyWith(
                 color: isDark ? Colors.white : AppColors.forest,
                 fontWeight: FontWeight.w700,
@@ -703,80 +788,203 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
           ),
         ],
       ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            t.pick(
-              'Enter your registered email or username and we will send a password reset link.',
-              'Masukkan emel atau nama pengguna yang berdaftar dan kami akan menghantar pautan tetapan semula kata laluan.',
-            ),
-            style: AppTextStyles.bodySmall.copyWith(
-              color: isDark ? Colors.white70 : AppColors.slate.withValues(alpha: 0.75),
-            ),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _resetCtrl,
-            enabled: !_isSending,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _isSending ? null : _submitReset(),
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: isDark ? Colors.white : AppColors.slate,
-            ),
-            decoration: InputDecoration(
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              prefixIcon: Icon(
-                Icons.mail_outline_rounded,
-                size: 19,
-                color: isDark ? AppColors.mint : AppColors.forest,
-              ),
-              hintText: t.pick('Enter Email or Username', 'Masukkan Emel atau Nama Pengguna'),
-              hintStyle: AppTextStyles.bodyMedium.copyWith(
-                color: isDark ? Colors.white38 : AppColors.slate.withValues(alpha: 0.35),
-              ),
-              errorText: _dialogError,
-            ),
-          ),
-        ],
-      ),
-      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-      actions: [
-        TextButton(
-          onPressed: _isSending ? null : () => Navigator.of(context).pop(),
-          child: Text(
-            t.pick('Cancel', 'Batal'),
-            style: TextStyle(
-              color: isDark ? Colors.white70 : AppColors.slate.withValues(alpha: 0.7),
-            ),
-          ),
-        ),
-        ElevatedButton(
-          onPressed: _isSending ? null : _submitReset,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.forest,
-            foregroundColor: AppColors.mint,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          ),
-          child: _isSending
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.mint,
+      content: isSent
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppColors.mint.withValues(alpha: 0.12)
+                        : AppColors.mintLight,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isDark
+                          ? AppColors.mint.withValues(alpha: 0.35)
+                          : AppColors.forest.withValues(alpha: 0.25),
+                    ),
                   ),
-                )
-              : Text(
-                  t.pick('Send Reset Link', 'Hantar Pautan'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t.pick(
+                          'Password reset link has been sent to:',
+                          'Pautan tetapan semula kata laluan telah dihantar ke:',
+                        ),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: isDark ? Colors.white70 : AppColors.slate,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _sentEmail!,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: isDark ? AppColors.mint : AppColors.forest,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  t.pick(
+                    'Please check your Inbox and Spam / Junk folder (sender: noreply@agrograde-d5004.firebaseapp.com). Delivery may take 1–2 minutes.',
+                    'Sila semak peti masuk (Inbox) serta folder Spam / Junk anda (pengirim: noreply@agrograde-d5004.firebaseapp.com). Penghantaran mungkin mengambil masa 1–2 minit.',
+                  ),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: isDark ? Colors.white70 : AppColors.slate.withValues(alpha: 0.78),
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const ValueKey('forgot_contact_it_button'),
+                    onPressed: () => widget.onContactIt(_sentEmail ?? _resetCtrl.text.trim()),
+                    style: TextButton.styleFrom(
+                      foregroundColor: isDark ? AppColors.mint : AppColors.forest,
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.chat_rounded, size: 16),
+                    label: Text(
+                      t.pick('Still no email? Contact IT (WhatsApp)', 'Masih tiada emel? Hubungi IT (WhatsApp)'),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.pick(
+                    'Enter your registered email or username and we will send a password reset link.',
+                    'Masukkan emel atau nama pengguna yang berdaftar dan kami akan menghantar pautan tetapan semula kata laluan.',
+                  ),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: isDark ? Colors.white70 : AppColors.slate.withValues(alpha: 0.75),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _resetCtrl,
+                  enabled: !_isSending,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _isSending ? null : _submitReset(),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: isDark ? Colors.white : AppColors.slate,
+                  ),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    prefixIcon: Icon(
+                      Icons.mail_outline_rounded,
+                      size: 19,
+                      color: isDark ? AppColors.mint : AppColors.forest,
+                    ),
+                    hintText: t.pick('Enter Email or Username', 'Masukkan Emel atau Nama Pengguna'),
+                    hintStyle: AppTextStyles.bodyMedium.copyWith(
+                      color: isDark ? Colors.white38 : AppColors.slate.withValues(alpha: 0.35),
+                    ),
+                    errorText: _dialogError,
+                    errorMaxLines: 4,
+                  ),
+                ),
+                if (_dialogError != null &&
+                    (_dialogError!.toLowerCase().contains('placeholder') ||
+                        _dialogError!.toLowerCase().contains('dalaman') ||
+                        _dialogError!.toLowerCase().contains('no account') ||
+                        _dialogError!.toLowerCase().contains('tiada akaun'))) ...[
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    key: const ValueKey('forgot_error_contact_it_button'),
+                    onPressed: () => widget.onContactIt(_resetCtrl.text.trim()),
+                    style: TextButton.styleFrom(
+                      foregroundColor: isDark ? AppColors.mint : AppColors.forest,
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.chat_rounded, size: 16),
+                    label: Text(
+                      t.pick('Contact IT via WhatsApp', 'Hubungi IT melalui WhatsApp'),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      actions: isSent
+          ? [
+              TextButton(
+                onPressed: _isSending ? null : _submitReset,
+                child: Text(
+                  t.pick('Resend', 'Hantar Semula'),
+                  style: TextStyle(
+                    color: isDark ? Colors.white70 : AppColors.slate.withValues(alpha: 0.75),
+                  ),
+                ),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(_sentEmail),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isDark ? AppColors.mint : AppColors.forest,
+                  foregroundColor: isDark ? AppColors.forestDark : Colors.white,
+                  minimumSize: const Size(0, 44),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                ),
+                child: Text(
+                  t.pick('Close', 'Tutup'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-        ),
-      ],
+              ),
+            ]
+          : [
+              TextButton(
+                onPressed: _isSending ? null : () => Navigator.of(context).pop(),
+                child: Text(
+                  t.pick('Cancel', 'Batal'),
+                  style: TextStyle(
+                    color: isDark ? Colors.white70 : AppColors.slate.withValues(alpha: 0.7),
+                  ),
+                ),
+              ),
+              ElevatedButton(
+                onPressed: _isSending ? null : _submitReset,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isDark ? AppColors.mint : AppColors.forest,
+                  foregroundColor: isDark ? AppColors.forestDark : Colors.white,
+                  minimumSize: const Size(0, 44),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                ),
+                child: _isSending
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.mint,
+                        ),
+                      )
+                    : Text(
+                        t.pick('Send Reset Link', 'Hantar Pautan'),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+              ),
+            ],
     );
   }
 }

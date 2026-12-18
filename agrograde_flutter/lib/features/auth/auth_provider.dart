@@ -96,10 +96,14 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   Future<({bool success, String? email, String? error})> sendPasswordResetEmail(
-    String emailOrUsername,
-  ) async {
+    String emailOrUsername, {
+    String languageCode = 'en',
+  }) async {
     try {
-      final resolvedEmail = await AuthService.sendPasswordResetEmail(emailOrUsername);
+      final resolvedEmail = await AuthService.sendPasswordResetEmail(
+        emailOrUsername,
+        languageCode: languageCode,
+      );
       return (success: true, email: resolvedEmail, error: null);
     } catch (e) {
       return (success: false, email: null, error: _mapError(e.toString()));
@@ -138,6 +142,15 @@ class AuthNotifier extends Notifier<AuthState> {
     }
     if (m.contains('user-disabled')) {
       return 'Account disabled. Contact admin.';
+    }
+    if (m.contains('non-deliverable-email')) {
+      return 'This account uses an internal placeholder email and cannot receive reset emails. Please contact IT.';
+    }
+    if (m.contains('operation-not-allowed')) {
+      return 'Password reset is disabled in Firebase Auth settings. Contact IT.';
+    }
+    if (m.contains('quota-exceeded')) {
+      return 'Email reset quota exceeded. Please try again later or contact IT.';
     }
     if (m.contains('too-many-requests')) {
       return 'Too many attempts. Try again later.';

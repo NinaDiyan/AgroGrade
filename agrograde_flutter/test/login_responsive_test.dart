@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:agrograde/core/router/app_router.dart';
+import 'package:agrograde/core/theme/app_theme.dart';
 import 'package:agrograde/features/auth/login_screen.dart';
 
 void main() {
@@ -129,9 +130,10 @@ void main() {
     testWidgets('Forgot password dialog validates and sends reset link in sandbox mode',
         (WidgetTester tester) async {
       await tester.pumpWidget(
-        const ProviderScope(
+        ProviderScope(
           child: MaterialApp(
-            home: LoginScreen(),
+            theme: AppTheme.light,
+            home: const LoginScreen(),
           ),
         ),
       );
@@ -157,11 +159,47 @@ void main() {
       await tester.tap(find.text('Send Reset Link'));
       await tester.pumpAndSettle();
 
+      expect(find.text('Reset Link Sent'), findsOneWidget);
+      expect(find.text('staff@agrograde.io'), findsOneWidget);
+      expect(find.textContaining('Spam / Junk'), findsOneWidget);
+      expect(find.byKey(const ValueKey('forgot_contact_it_button')), findsOneWidget);
+
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+
       expect(find.byType(AlertDialog), findsNothing);
       expect(
         find.textContaining('Password reset link sent to staff@agrograde.io'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('Admin tab Contact IT builds WhatsApp URL for 0172834833 and is clickable',
+        (WidgetTester tester) async {
+      final msUri = LoginScreen.buildItWhatsAppUri(isMalay: true, accountHint: 'nina');
+      expect(msUri.scheme, 'https');
+      expect(msUri.host, 'wa.me');
+      expect(msUri.path, '/60172834833');
+      expect(msUri.queryParameters['text'], contains('nina'));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const LoginScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Admin'));
+      await tester.pumpAndSettle();
+
+      final contactBtn = find.byKey(const ValueKey('contact_it_button'));
+      expect(contactBtn, findsOneWidget);
+      await tester.ensureVisible(contactBtn);
+      await tester.tap(contactBtn);
+      await tester.pumpAndSettle();
     });
 
     testWidgets('Sign In validates empty fields and navigates on valid Staff sandbox login',
