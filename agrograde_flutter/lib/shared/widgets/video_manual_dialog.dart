@@ -41,19 +41,19 @@ class _VideoManualDialogState extends ConsumerState<_VideoManualDialog> {
   static const List<_VideoChapter> _staffChaptersMs = [
     _VideoChapter(index: 1, title: '1. Log Masuk & Tukar Bahasa', startAt: Duration(milliseconds: 12417)),
     _VideoChapter(index: 2, title: '2. Papan Pemuka Utama', startAt: Duration(milliseconds: 32000)),
-    _VideoChapter(index: 3, title: '3. Imbasan & Pemeriksaan Buah', startAt: Duration(milliseconds: 51083)),
-    _VideoChapter(index: 4, title: '4. Sejarah Pemeriksaan', startAt: Duration(milliseconds: 74917)),
-    _VideoChapter(index: 5, title: '5. Analitik & Laporan', startAt: Duration(milliseconds: 93500)),
-    _VideoChapter(index: 6, title: '6. Profil, Bahasa & Tema', startAt: Duration(milliseconds: 106250)),
+    _VideoChapter(index: 3, title: '3. Imbasan & Pemeriksaan Buah', startAt: Duration(milliseconds: 50917)),
+    _VideoChapter(index: 4, title: '4. Sejarah Pemeriksaan', startAt: Duration(milliseconds: 74750)),
+    _VideoChapter(index: 5, title: '5. Analitik & Laporan', startAt: Duration(milliseconds: 92583)),
+    _VideoChapter(index: 6, title: '6. Profil, Bahasa & Tema', startAt: Duration(milliseconds: 105333)),
   ];
 
   static const List<_VideoChapter> _staffChaptersEn = [
     _VideoChapter(index: 1, title: '1. Sign In & Language', startAt: Duration(milliseconds: 13250)),
-    _VideoChapter(index: 2, title: '2. Home Dashboard', startAt: Duration(milliseconds: 28667)),
-    _VideoChapter(index: 3, title: '3. Scanning & Inspecting Fruit', startAt: Duration(milliseconds: 41833)),
-    _VideoChapter(index: 4, title: '4. Inspection History', startAt: Duration(milliseconds: 58750)),
-    _VideoChapter(index: 5, title: '5. Analytics & Reports', startAt: Duration(milliseconds: 72917)),
-    _VideoChapter(index: 6, title: '6. Profile, Language & Theme', startAt: Duration(milliseconds: 82250)),
+    _VideoChapter(index: 2, title: '2. Home Dashboard', startAt: Duration(milliseconds: 28583)),
+    _VideoChapter(index: 3, title: '3. Scanning & Inspecting Fruit', startAt: Duration(milliseconds: 41667)),
+    _VideoChapter(index: 4, title: '4. Inspection History', startAt: Duration(milliseconds: 58583)),
+    _VideoChapter(index: 5, title: '5. Analytics & Reports', startAt: Duration(milliseconds: 72250)),
+    _VideoChapter(index: 6, title: '6. Profile, Language & Theme', startAt: Duration(milliseconds: 81583)),
   ];
 
   static const List<_VideoChapter> _adminChaptersMs = [
