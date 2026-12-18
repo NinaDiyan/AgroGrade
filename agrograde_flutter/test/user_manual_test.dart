@@ -256,5 +256,47 @@ void main() {
         expect(find.byType(Dialog), findsNothing);
       });
     }
+
+    testWidgets('SystemSettingsScreen opens Project Demonstration Video dialog with download button',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            settingsProvider.overrideWith((ref) => Stream.value(const SystemSettings())),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const Scaffold(body: SystemSettingsScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final watchBtn = find.byKey(const ValueKey('admin_demo_video_button'));
+      final dlBtn = find.byKey(const ValueKey('admin_demo_video_download_button'));
+      expect(watchBtn, findsOneWidget);
+      expect(dlBtn, findsOneWidget);
+
+      await tester.ensureVisible(watchBtn);
+      await tester.tap(watchBtn);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('AgroGrade · Nur Ainina binti Mat Diyan (DI240084)'),
+        findsOneWidget,
+      );
+      expect(find.text('1. Project Overview & AI Model'), findsOneWidget);
+      expect(find.text('Closing · Thank You'), findsOneWidget);
+      expect(find.byKey(const ValueKey('demo_dialog_download_button')), findsOneWidget);
+
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+    });
   });
 }

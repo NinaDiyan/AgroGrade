@@ -8,6 +8,7 @@ import '../../../core/localization/language_provider.dart';
 import '../../../core/localization/translations.dart';
 import '../../../shared/widgets/user_manual_dialog.dart';
 import '../../../shared/widgets/video_manual_dialog.dart';
+import '../../../shared/widgets/project_demo_video_dialog.dart';
 
 class SystemSettingsScreen extends ConsumerStatefulWidget {
   const SystemSettingsScreen({super.key});
@@ -27,6 +28,7 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
   double _confidenceThreshold = 85;
   bool _loading = false;
   bool _loaded = false;
+  bool _downloadingDemo = false;
 
   @override
   void dispose() {
@@ -413,6 +415,114 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
                           minimumSize: const Size(0, 44),
                           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // ── Project Demonstration Video Section ──────────────────────────
+            _SectionCard(
+              title: t.pick(
+                'Project Demonstration Video',
+                'Video Demonstrasi Projek',
+              ),
+              icon: Icons.ondemand_video_rounded,
+              children: [
+                Text(
+                  t.pick(
+                    'Full English demonstration of AgroGrade presented by Nur Ainina binti Mat Diyan (DI240084), covering AI scanning, real-time inventory, quotations, and admin controls.',
+                    'Video demonstrasi penuh AgroGrade dalam Bahasa Inggeris oleh Nur Ainina binti Mat Diyan (DI240084), merangkumi imbasan AI, inventori masa nyata, sebut harga, dan kawalan admin.',
+                  ),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: [
+                      ElevatedButton.icon(
+                        key: const ValueKey('admin_demo_video_button'),
+                        onPressed: () {
+                          debugPrint(
+                            '[SystemSettingsScreen] Action: Opened Project Demonstration Video.',
+                          );
+                          showProjectDemoVideoDialog(context);
+                        },
+                        icon: const Icon(Icons.play_circle_fill_rounded, size: 18),
+                        label: Text(
+                          t.pick(
+                            'Watch Demo Video (EN)',
+                            'Tonton Video Demonstrasi (EN)',
+                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isDark ? AppColors.mint : AppColors.forest,
+                          foregroundColor: isDark ? AppColors.forestDark : Colors.white,
+                          minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('admin_demo_video_download_button'),
+                        onPressed: _downloadingDemo
+                            ? null
+                            : () async {
+                                setState(() => _downloadingDemo = true);
+                                debugPrint(
+                                  '[SystemSettingsScreen] Action: Downloading Project Demonstration Video.',
+                                );
+                                await downloadProjectDemoVideo(context, t);
+                                if (mounted) {
+                                  setState(() => _downloadingDemo = false);
+                                }
+                              },
+                        icon: _downloadingDemo
+                            ? SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: isDark ? AppColors.mint : AppColors.forest,
+                                ),
+                              )
+                            : const Icon(Icons.download_rounded, size: 18),
+                        label: Text(
+                          t.pick(
+                            'Download Video (.mp4)',
+                            'Muat Turun Video (.mp4)',
+                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: isDark ? AppColors.mint : AppColors.forest,
+                          side: BorderSide(
+                            color: isDark
+                                ? AppColors.mint.withValues(alpha: 0.4)
+                                : AppColors.forest.withValues(alpha: 0.35),
+                          ),
+                          minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                       ),
                     ],
