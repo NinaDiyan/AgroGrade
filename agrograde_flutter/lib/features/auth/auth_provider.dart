@@ -32,24 +32,42 @@ class AuthState {
 // ── Auth Notifier ──────────────────────────────────────────────────────────
 
 class AuthNotifier extends Notifier<AuthState> {
+  bool _isSigningIn = false;
+
   @override
   AuthState build() {
     // Listen to Firebase auth state changes
     AuthService.userStream.listen((firebaseUser) async {
+      if (_isSigningIn) return;
       if (firebaseUser == null) {
         state = const AuthState();
       } else {
         final userModel = await AuthService.getCurrentUser();
+        if (_isSigningIn) return;
+        if (userModel != null && !userModel.isActive) {
+          await AuthService.signOut();
+          state = const AuthState();
+          return;
+        }
         state = AuthState(user: userModel);
       }
     });
     return const AuthState(isLoading: true);
   }
 
-  Future<bool> signIn({required String email, required String password}) async {
+  Future<bool> signIn({
+    required String email,
+    required String password,
+    UserRole? expectedRole,
+  }) async {
+    _isSigningIn = true;
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      final user = await AuthService.signIn(email: email, password: password);
+      final user = await AuthService.signIn(
+        email: email,
+        password: password,
+        expectedRole: expectedRole,
+      );
       if (user == null) {
         state = state.copyWith(isLoading: false, error: 'User not found in database.');
         return false;
@@ -59,11 +77,32 @@ class AuthNotifier extends Notifier<AuthState> {
         state = state.copyWith(isLoading: false, error: 'Account deactivated. Contact admin.');
         return false;
       }
+      if (expectedRole != null && user.role != expectedRole) {
+        await AuthService.signOut();
+        final roleError = user.role == UserRole.admin
+            ? 'This account is registered as Admin. Please switch to the Admin tab.'
+            : 'This account is registered as Staff. Please switch to the Staff tab.';
+        state = state.copyWith(isLoading: false, error: roleError);
+        return false;
+      }
       state = AuthState(user: user);
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: _mapError(e.toString()));
       return false;
+    } finally {
+      _isSigningIn = false;
+    }
+  }
+
+  Future<({bool success, String? email, String? error})> sendPasswordResetEmail(
+    String emailOrUsername,
+  ) async {
+    try {
+      final resolvedEmail = await AuthService.sendPasswordResetEmail(emailOrUsername);
+      return (success: true, email: resolvedEmail, error: null);
+    } catch (e) {
+      return (success: false, email: null, error: _mapError(e.toString()));
     }
   }
 
@@ -85,11 +124,27 @@ class AuthNotifier extends Notifier<AuthState> {
 
   String _mapError(String msg) {
     final m = msg.toLowerCase();
-    if (m.contains('user-not-found') || m.contains('wrong-password') || m.contains('invalid-credential')) {
+    if (m.contains('user-not-found')) {
+      return 'No account found with that email or username.';
+    }
+    if (m.contains('wrong-password') || m.contains('invalid-credential')) {
       return 'Incorrect email or password.';
     }
-    if (m.contains('too-many-requests')) return 'Too many attempts. Try again later.';
-    if (m.contains('network')) return 'No internet connection.';
+    if (m.contains('invalid-email')) {
+      return 'Please enter a valid email address.';
+    }
+    if (m.contains('profile-not-found')) {
+      return 'User profile not found in database. Contact admin.';
+    }
+    if (m.contains('user-disabled')) {
+      return 'Account disabled. Contact admin.';
+    }
+    if (m.contains('too-many-requests')) {
+      return 'Too many attempts. Try again later.';
+    }
+    if (m.contains('network-request-failed') || m.contains('network')) {
+      return 'No internet connection.';
+    }
     return 'Sign-in failed. Please try again.';
   }
 }

@@ -24,14 +24,14 @@ class QuotationRepository {
       supplierLocation: 'Selangor, MY',
       items: const [
         QuotationItem(
-          fruit: 'Pisang Cavendish',
+          fruit: 'Pisang',
           grade: 'Gred A (Export Premium)',
           quantity: 1200,
           unit: 'kg',
           unitPrice: 3.80,
         ),
         QuotationItem(
-          fruit: 'Oren Valencia',
+          fruit: 'Oren',
           grade: 'Gred A (Pasar Segar)',
           quantity: 800,
           unit: 'kg',
@@ -57,7 +57,7 @@ class QuotationRepository {
       supplierLocation: 'Pahang, MY',
       items: const [
         QuotationItem(
-          fruit: 'Epal Fuji',
+          fruit: 'Epal',
           grade: 'Gred A (Gred Super)',
           quantity: 500,
           unit: 'kg',

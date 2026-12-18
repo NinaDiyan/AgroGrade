@@ -46,7 +46,7 @@ class _QuotationGeneratorScreenState
   // Produce Line Items
   final List<QuotationItem> _items = [
     const QuotationItem(
-      fruit: 'Pisang Cavendish',
+      fruit: 'Pisang',
       grade: 'Gred A (Export Premium)',
       quantity: 1000,
       unit: 'kg',
@@ -56,13 +56,13 @@ class _QuotationGeneratorScreenState
 
   // Preset Fruit Prices & Specifications
   static const List<Map<String, dynamic>> _presetFruits = [
-    {'name': 'Pisang Cavendish', 'grade': 'Gred A (Export Premium)', 'unit': 'kg', 'price': 3.80},
-    {'name': 'Oren Valencia', 'grade': 'Gred A (Pasar Segar)', 'unit': 'kg', 'price': 5.50},
-    {'name': 'Epal Fuji', 'grade': 'Gred A (Super Sweet)', 'unit': 'kg', 'price': 6.20},
-    {'name': 'Betik Sekaki', 'grade': 'Gred A (Eksport)', 'unit': 'kg', 'price': 2.80},
-    {'name': 'Mangga Harum Manis', 'grade': 'Gred A (Khas Perlis)', 'unit': 'kg', 'price': 18.00},
-    {'name': 'Tembikai Susu', 'grade': 'Gred A (Manis)', 'unit': 'kg', 'price': 3.20},
-    {'name': 'Nanas MD2', 'grade': 'Gred A (Golden Sweet)', 'unit': 'kg', 'price': 4.50},
+    {'name': 'Pisang', 'grade': 'Gred A (Export Premium)', 'unit': 'kg', 'price': 3.80},
+    {'name': 'Oren', 'grade': 'Gred A (Pasar Segar)', 'unit': 'kg', 'price': 5.50},
+    {'name': 'Epal', 'grade': 'Gred A (Super Sweet)', 'unit': 'kg', 'price': 6.20},
+    {'name': 'Betik', 'grade': 'Gred A (Eksport)', 'unit': 'kg', 'price': 2.80},
+    {'name': 'Mangga', 'grade': 'Gred A (Khas Perlis)', 'unit': 'kg', 'price': 18.00},
+    {'name': 'Tembikai', 'grade': 'Gred A (Manis)', 'unit': 'kg', 'price': 3.20},
+    {'name': 'Nanas', 'grade': 'Gred A (Golden Sweet)', 'unit': 'kg', 'price': 4.50},
   ];
 
   static const List<String> _gradeOptions = [
@@ -975,7 +975,7 @@ class _QuotationGeneratorScreenState
     setState(() {
       _items.add(
         const QuotationItem(
-          fruit: 'Oren Valencia',
+          fruit: 'Oren',
           grade: 'Gred A (Pasar Segar)',
           quantity: 500,
           unit: 'kg',

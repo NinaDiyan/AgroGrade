@@ -96,9 +96,9 @@ void main() {
       expect(find.text('Active Suppliers'), findsOneWidget);
       expect(find.text('1/2 Active'), findsOneWidget);
 
-      // 5. Feature 3: Revenue at Risk in RM (Orange rotten = RM 275.00)
+      // 5. Feature 3: Revenue at Risk in RM (Orange rotten = 0.20kg x RM5.50/kg = RM 1.10)
       expect(find.text('Revenue at Risk'), findsOneWidget);
-      expect(find.text('RM275.00'), findsOneWidget);
+      expect(find.text('RM1.10'), findsOneWidget);
 
       // 6. Currency Verification: Ensure NO dollar symbol appears anywhere as currency
       expect(find.textContaining(RegExp(r'\$\d+')), findsNothing);

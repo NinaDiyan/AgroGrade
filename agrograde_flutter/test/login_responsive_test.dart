@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:agrograde/core/router/app_router.dart';
 import 'package:agrograde/features/auth/login_screen.dart';
 
 void main() {
@@ -90,6 +92,160 @@ void main() {
       final signInButtonFinder = find.text('Sign In');
       final buttonSize = tester.getSize(signInButtonFinder);
       expect(buttonSize.width, lessThanOrEqualTo(420));
+    });
+
+    testWidgets('Removes Request access and preserves input across Staff/Admin tabs',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: LoginScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Request access must be removed
+      expect(find.textContaining('Request access'), findsNothing);
+      expect(find.textContaining('New inspector?'), findsNothing);
+
+      // Type credentials on Staff tab, switch to Admin tab, verify text stays
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Enter Email or Username'),
+        'user@agrograde.io',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Enter Password'),
+        'secret123',
+      );
+      await tester.tap(find.text('Admin'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('user@agrograde.io'), findsOneWidget);
+      expect(find.text('secret123'), findsOneWidget);
+      expect(find.textContaining('Contact IT'), findsOneWidget);
+    });
+
+    testWidgets('Forgot password dialog validates and sends reset link in sandbox mode',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: LoginScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Forgot password?'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Reset Password'), findsOneWidget);
+      expect(find.text('Send Reset Link'), findsOneWidget);
+
+      // Empty submit should show validation error
+      await tester.tap(find.text('Send Reset Link'));
+      await tester.pumpAndSettle();
+      expect(find.text('Username or Email is required'), findsOneWidget);
+
+      // Enter email inside dialog and submit
+      final dialogEmailField = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(dialogEmailField, 'staff@agrograde.io');
+      await tester.tap(find.text('Send Reset Link'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.textContaining('Password reset link sent to staff@agrograde.io'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Sign In validates empty fields and navigates on valid Staff sandbox login',
+        (WidgetTester tester) async {
+      final router = GoRouter(
+        initialLocation: AppRoutes.login,
+        routes: [
+          GoRoute(
+            path: AppRoutes.login,
+            builder: (_, _) => const LoginScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.staffHome,
+            builder: (_, _) => const Scaffold(body: Text('STAFF_HOME')),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp.router(
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+      expect(find.text('Username or Email is required'), findsOneWidget);
+      expect(find.text('Password is required'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Enter Email or Username'),
+        'inspector@agrograde.io',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Enter Password'),
+        'password123',
+      );
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+      expect(find.text('STAFF_HOME'), findsOneWidget);
+    });
+
+    testWidgets('Sign In navigates on valid Admin sandbox login',
+        (WidgetTester tester) async {
+      final router = GoRouter(
+        initialLocation: AppRoutes.login,
+        routes: [
+          GoRoute(
+            path: AppRoutes.login,
+            builder: (_, _) => const LoginScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.adminOverview,
+            builder: (_, _) => const Scaffold(body: Text('ADMIN_OVERVIEW')),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp.router(
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Admin'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Enter Email or Username'),
+        'admin@agrograde.io',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Enter Password'),
+        'password123',
+      );
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+      expect(find.text('ADMIN_OVERVIEW'), findsOneWidget);
     });
   });
 }

@@ -83,10 +83,10 @@ void main() {
       expect(metrics.rottenCount, 1);
     });
 
-    test('Computes Revenue at Risk accurately using fruit value and risk weighting', () {
+    test('Computes Revenue at Risk accurately using fruit unit value and rotten-only risk', () {
       final now = DateTime.now();
       final inspections = [
-        // 1 Apple rotten (RM 310.00 * 1.0) = RM 310.00
+        // 1 Apple rotten (0.20kg x RM6.20/kg = RM 1.24 * 1.0) = RM 1.24
         InspectionModel(
           id: 'i1',
           staffId: 's1',
@@ -99,7 +99,7 @@ void main() {
           aiConfidence: 0.99,
           timestamp: now,
         ),
-        // 1 Orange unripe (RM 275.00 * 0.3) = RM 82.50
+        // 1 Orange unripe (0.20kg x RM5.50/kg = RM 1.10 * 0.0) = RM 0.00
         InspectionModel(
           id: 'i2',
           staffId: 's1',
@@ -112,7 +112,7 @@ void main() {
           aiConfidence: 0.90,
           timestamp: now,
         ),
-        // 1 Banana ripe (RM 190.00 * 0.0) = RM 0.00
+        // 1 Banana ripe (1.50kg x RM3.80/kg = RM 5.70 * 0.0) = RM 0.00
         InspectionModel(
           id: 'i3',
           staffId: 's1',
@@ -132,9 +132,10 @@ void main() {
         rawSuppliers: [],
       );
 
-      // Expected revenue at risk = 310.00 + 82.50 = 392.50
-      expect(metrics.revenueAtRisk, closeTo(392.50, 0.01));
-      expect(metrics.formattedRevenueAtRisk, 'RM392.50');
+      // Expected revenue at risk = 1.24 (only rotten Apple counts as loss)
+      expect(metrics.revenueAtRisk, closeTo(1.24, 0.01));
+      expect(metrics.formattedRevenueAtRisk, 'RM1.24');
+      expect(metrics.totalInspectedValue, closeTo(8.04, 0.01));
       // Total 3 inspections, 2 with defects (1 unripe + 1 rotten)
       expect(metrics.totalInspections, 3);
       expect(metrics.defectRate, closeTo(66.67, 0.1));

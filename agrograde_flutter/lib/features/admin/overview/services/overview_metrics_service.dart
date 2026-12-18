@@ -95,11 +95,11 @@ class ExecutiveOverviewMetrics {
           break;
       }
 
-      final double batchVal = estimateFruitBatchValue(item.fruit);
-      totalInspectedValue += batchVal;
+      final double unitVal = estimateFruitUnitValue(item.fruit);
+      totalInspectedValue += unitVal;
 
       final double riskWeight = getRiskFactor(item.status);
-      revenueAtRisk += batchVal * riskWeight;
+      revenueAtRisk += unitVal * riskWeight;
     }
 
     // 4. Defect Rate (%) calculation (includes unripe and rotten)
@@ -211,31 +211,30 @@ class ExecutiveOverviewMetrics {
     );
   }
 
-  /// Calculates estimated standard inspection lot value (RM) based on produce catalog.
-  /// Standard inspection crate/lot = 50kg.
-  static double estimateFruitBatchValue(String fruit) {
+  /// Calculates estimated per-unit value (RM) based on average fruit weight (kg)
+  /// multiplied by wholesale market price per kg (aligned with Quotation catalog).
+  static double estimateFruitUnitValue(String fruit) {
     final f = fruit.toLowerCase().trim();
-    if (f.contains('mangga') || f.contains('mango')) return 900.0; // 50kg x RM18.00
-    if (f.contains('epal') || f.contains('apple')) return 310.0;   // 50kg x RM6.20
-    if (f.contains('oren') || f.contains('orange')) return 275.0; // 50kg x RM5.50
-    if (f.contains('nanas') || f.contains('pineapple')) return 225.0; // 50kg x RM4.50
-    if (f.contains('pisang') || f.contains('banana')) return 190.0; // 50kg x RM3.80
-    if (f.contains('tembikai') || f.contains('melon')) return 160.0; // 50kg x RM3.20
-    if (f.contains('betik') || f.contains('papaya')) return 140.0;  // 50kg x RM2.80
-    return 250.0; // Standard batch valuation RM5.00/kg x 50kg
+    if (f.contains('mangga') || f.contains('mango')) return 0.35 * 18.00;     // RM6.30 (0.35kg x RM18.00/kg)
+    if (f.contains('epal') || f.contains('apple')) return 0.20 * 6.20;        // RM1.24 (0.20kg x RM6.20/kg)
+    if (f.contains('oren') || f.contains('orange')) return 0.20 * 5.50;       // RM1.10 (0.20kg x RM5.50/kg)
+    if (f.contains('nanas') || f.contains('pineapple')) return 1.50 * 4.50;   // RM6.75 (1.50kg x RM4.50/kg)
+    if (f.contains('pisang') || f.contains('banana')) return 1.50 * 3.80;     // RM5.70 (1.50kg x RM3.80/kg)
+    if (f.contains('tembikai') || f.contains('melon')) return 2.50 * 3.20;    // RM8.00 (2.50kg x RM3.20/kg)
+    if (f.contains('betik') || f.contains('papaya')) return 1.20 * 2.80;      // RM3.36 (1.20kg x RM2.80/kg)
+    return 0.20 * 5.00;                                                        // RM1.00 default (0.20kg x RM5.00/kg)
   }
 
   /// Risk factor weight by inspection status:
-  /// - rotten: 100% loss (1.0)
-  /// - unripe: 30% markdown risk (0.3)
-  /// - ripe: 0% risk (0.0)
-  /// - good: 0% risk (0.0)
+  /// - rotten: 100% loss (1.0) — unsellable produce
+  /// - unripe: 0% loss (0.0) — can still ripen and be sold
+  /// - ripe: 0% loss (0.0)
+  /// - good: 0% loss (0.0)
   static double getRiskFactor(InspectionStatus status) {
     switch (status) {
       case InspectionStatus.rotten:
         return 1.0;
       case InspectionStatus.unripe:
-        return 0.3;
       case InspectionStatus.good:
       case InspectionStatus.ripe:
         return 0.0;

@@ -25,35 +25,55 @@ class AuthService {
     return Stream.value(null);
   }
 
+  /// Resolves an email address or username into the account email address.
+  static Future<String> resolveEmail(String emailOrUsername) async {
+    final trimmed = emailOrUsername.trim();
+    if (trimmed.contains('@')) return trimmed;
+
+    if (isFirebaseAvailable) {
+      final lower = trimmed.toLowerCase();
+      final usersRef = FirebaseFirestore.instance.collection('users');
+
+      final query = await usersRef
+          .where('name_lowercase', isEqualTo: lower)
+          .limit(1)
+          .get();
+      if (query.docs.isNotEmpty) {
+        return query.docs.first.get('email') as String;
+      }
+
+      final queryBackup = await usersRef
+          .where('name', isEqualTo: trimmed)
+          .limit(1)
+          .get();
+      if (queryBackup.docs.isNotEmpty) {
+        return queryBackup.docs.first.get('email') as String;
+      }
+
+      // Fallback scan for legacy user docs without `name_lowercase`
+      final allUsers = await usersRef.get();
+      for (final doc in allUsers.docs) {
+        final name = (doc.data()['name'] ?? '').toString().trim().toLowerCase();
+        if (name == lower) {
+          return doc.get('email') as String;
+        }
+      }
+
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'No account found with username: $trimmed',
+      );
+    }
+
+    return '$trimmed@agrograde.io';
+  }
+
   static Future<UserModel?> signIn({
     required String email,
     required String password,
+    UserRole? expectedRole,
   }) async {
-    String resolvedEmail = email.trim();
-    if (!resolvedEmail.contains('@')) {
-      if (isFirebaseAvailable) {
-        final query = await FirebaseFirestore.instance
-            .collection('users')
-            .where('name_lowercase', isEqualTo: resolvedEmail.toLowerCase())
-            .limit(1)
-            .get();
-        if (query.docs.isEmpty) {
-          final queryBackup = await FirebaseFirestore.instance
-              .collection('users')
-              .where('name', isEqualTo: resolvedEmail)
-              .limit(1)
-              .get();
-          if (queryBackup.docs.isEmpty) {
-            throw Exception('No account found with username: $resolvedEmail');
-          }
-          resolvedEmail = queryBackup.docs.first.get('email') as String;
-        } else {
-          resolvedEmail = query.docs.first.get('email') as String;
-        }
-      } else {
-        resolvedEmail = '$resolvedEmail@agrograde.io';
-      }
-    }
+    final resolvedEmail = await resolveEmail(email);
 
     if (isFirebaseAvailable) {
       try {
@@ -64,7 +84,11 @@ class AuthService {
         if (cred.user == null) return null;
         final model = await _fetchUserModel(cred.user!.uid);
         if (model == null) {
-          throw Exception('User profile not found in Firestore. Please verify database registration.');
+          await FirebaseAuth.instance.signOut();
+          throw FirebaseAuthException(
+            code: 'profile-not-found',
+            message: 'User profile not found in Firestore.',
+          );
         }
         return model;
       } catch (e) {
@@ -74,11 +98,15 @@ class AuthService {
     }
 
     // 🛠️ Local Sandbox Mode: Sign in with fallback mock accounts
-    if (email.trim().toLowerCase().contains('admin')) {
+    final role = expectedRole ??
+        (email.trim().toLowerCase().contains('admin')
+            ? UserRole.admin
+            : UserRole.staff);
+    if (role == UserRole.admin) {
       return UserModel(
         uid: 'mock_admin_uid',
         name: 'Mock Administrator',
-        email: 'admin@agrograde.io',
+        email: resolvedEmail,
         role: UserRole.admin,
         isActive: true,
         createdAt: DateTime.now(),
@@ -87,12 +115,31 @@ class AuthService {
       return UserModel(
         uid: 'mock_staff_uid',
         name: 'Mock Inspector',
-        email: 'inspector@agrograde.io',
+        email: resolvedEmail,
         role: UserRole.staff,
         isActive: true,
         createdAt: DateTime.now(),
       );
     }
+  }
+
+  /// Sends a Firebase password reset email (or simulates in sandbox mode)
+  /// and returns the resolved email address.
+  static Future<String> sendPasswordResetEmail(String emailOrUsername) async {
+    final resolvedEmail = await resolveEmail(emailOrUsername);
+    if (isFirebaseAvailable) {
+      try {
+        await FirebaseAuth.instance.sendPasswordResetEmail(email: resolvedEmail);
+        debugPrint('[AuthService] Password reset email sent to $resolvedEmail');
+        return resolvedEmail;
+      } catch (e) {
+        debugPrint('[AuthService] Password reset error: $e');
+        rethrow;
+      }
+    }
+
+    debugPrint('[AuthService] Sandbox Mode: Password reset email simulated for $resolvedEmail');
+    return resolvedEmail;
   }
 
   // ── Fetch user document from Firestore ────────────────────────────────────
