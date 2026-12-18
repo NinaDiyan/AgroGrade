@@ -9,6 +9,8 @@ import '../../../core/providers/inspection_providers.dart';
 import '../../../features/auth/auth_provider.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/localization/translations.dart';
+import '../../../shared/widgets/user_manual_dialog.dart';
+import '../../../shared/widgets/video_manual_dialog.dart';
 import '../widgets/staff_bottom_nav.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -332,6 +334,156 @@ class ProfileScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // ── Staff User Manual Card ───────────────────────────────
+                Container(
+                  decoration: AppDecorations.glossyCard(
+                    borderRadius: BorderRadius.circular(16),
+                    isDark: isDark,
+                    elevated: true,
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      key: const ValueKey('staff_user_manual_card'),
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        debugPrint('[ProfileScreen] Action: Opened Staff User Manual.');
+                        showUserManualDialog(context, role: UserManualRole.staff);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? AppColors.mint.withValues(alpha: 0.15)
+                                    : AppColors.mintLight,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                Icons.menu_book_rounded,
+                                color: isDark ? AppColors.mint : AppColors.forest,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    t.pick('User Manual', 'Manual Pengguna'),
+                                    style: AppTextStyles.titleMedium.copyWith(
+                                      color: isDark ? Colors.white : AppColors.slate,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    t.pick(
+                                      'View step-by-step inspector guide',
+                                      'Lihat panduan langkah demi langkah pemeriksa',
+                                    ),
+                                    style: AppTextStyles.bodySmall.copyWith(
+                                      color: subtitleColor,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: subtitleColor,
+                              size: 22,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // ── Staff Video User Manual Card ─────────────────────────
+                Container(
+                  decoration: AppDecorations.glossyCard(
+                    borderRadius: BorderRadius.circular(16),
+                    isDark: isDark,
+                    elevated: true,
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      key: const ValueKey('staff_video_manual_card'),
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        debugPrint('[ProfileScreen] Action: Opened Staff Video User Manual.');
+                        showVideoManualDialog(context, role: UserManualRole.staff);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? AppColors.mint.withValues(alpha: 0.15)
+                                    : AppColors.mintLight,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                Icons.play_circle_fill_rounded,
+                                color: isDark ? AppColors.mint : AppColors.forest,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    t.pick('Video User Manual', 'Video Manual Pengguna'),
+                                    style: AppTextStyles.titleMedium.copyWith(
+                                      color: isDark ? Colors.white : AppColors.slate,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    t.pick(
+                                      'Watch step-by-step video tutorial',
+                                      'Tonton tutorial video langkah demi langkah',
+                                    ),
+                                    style: AppTextStyles.bodySmall.copyWith(
+                                      color: subtitleColor,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: subtitleColor,
+                              size: 22,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),

@@ -337,30 +337,48 @@ class _HistoryTile extends ConsumerWidget {
               ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: ok ? AppColors.forest : const Color(0xFFB23A3A),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(t.translateGrade(inspection.statusLabel), style: AppTextStyles.labelSmall.copyWith(color: Colors.white)),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                DateFormat('MMM d, h:mm a').format(inspection.timestamp),
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: isDark ? Colors.white38 : AppColors.slate.withValues(alpha: 0.45),
-                  fontSize: 10,
-                ),
-              ),
-            ],
+          Builder(
+            builder: (context) {
+              final badgeColors = _statusBadgeColors(inspection.status);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: badgeColors.bg,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(t.translateGrade(inspection.statusLabel), style: AppTextStyles.labelSmall.copyWith(color: badgeColors.fg)),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    DateFormat('MMM d, h:mm a').format(inspection.timestamp),
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: isDark ? Colors.white38 : AppColors.slate.withValues(alpha: 0.45),
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
     ),);
+  }
+
+  ({Color bg, Color fg}) _statusBadgeColors(InspectionStatus status) {
+    switch (status) {
+      case InspectionStatus.rotten:
+        return (bg: const Color(0xFFB23A3A), fg: Colors.white); // Red (Rosak)
+      case InspectionStatus.ripe:
+        return (bg: const Color(0xFFFACC15), fg: const Color(0xFF422006)); // Yellow (Matang)
+      case InspectionStatus.unripe:
+        return (bg: const Color(0xFF15803D), fg: Colors.white); // Green (Belum Matang)
+      case InspectionStatus.good:
+        return (bg: const Color(0xFF0284C7), fg: Colors.white); // Blue (Elok — distinct from green)
+    }
   }
 
   void _showInspectionDetails(BuildContext context, InspectionModel inspection, AppTranslations t) {

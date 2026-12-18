@@ -274,6 +274,242 @@ void main() {
       expect(items.first.ripe, equals(1));
     });
 
+    test('Enforces strict supplier matching + FIFO auto-deduct from Part 1 into Part 2 on scan', () async {
+      final repo = InventoryRepository(isFirebaseAvailable: false);
+
+      // Ladang Lama (sup_1) has 2 Pisang batches (older + newer); Ladang Baru (sup_2) has 1 Pisang batch; Ladang Oren (sup_3) has Oren
+      await repo.addIncoming(
+        IncomingInventoryModel(
+          id: '',
+          batchId: 'BATCH-LAMA-OLD',
+          fruit: 'Pisang',
+          supplierId: 'sup_1',
+          supplierName: 'Ladang Lama',
+          receivedQty: 5,
+          inspectedQty: 0,
+          arrivalDate: DateTime.now().subtract(const Duration(days: 3)),
+          lastUpdated: DateTime.now(),
+        ),
+      );
+      await repo.addIncoming(
+        IncomingInventoryModel(
+          id: '',
+          batchId: 'BATCH-LAMA-NEW',
+          fruit: 'Pisang',
+          supplierId: 'sup_1',
+          supplierName: 'Ladang Lama',
+          receivedQty: 6,
+          inspectedQty: 0,
+          arrivalDate: DateTime.now().subtract(const Duration(days: 1)),
+          lastUpdated: DateTime.now(),
+        ),
+      );
+      await repo.addIncoming(
+        IncomingInventoryModel(
+          id: '',
+          batchId: 'BATCH-BARU-1',
+          fruit: 'Pisang',
+          supplierId: 'sup_2',
+          supplierName: 'Ladang Baru',
+          receivedQty: 10,
+          inspectedQty: 0,
+          arrivalDate: DateTime.now(),
+          lastUpdated: DateTime.now(),
+        ),
+      );
+      await repo.addIncoming(
+        IncomingInventoryModel(
+          id: '',
+          batchId: 'BATCH-OREN-1',
+          fruit: 'Oren',
+          supplierId: 'sup_3',
+          supplierName: 'Ladang Oren',
+          receivedQty: 4,
+          inspectedQty: 0,
+          arrivalDate: DateTime.now(),
+          lastUpdated: DateTime.now(),
+        ),
+      );
+
+      // 1. Scan as Ladang Baru (sup_2): must strictly deduct BATCH-BARU-1, NOT Ladang Lama's older batch
+      final scanBaru = InspectionModel(
+        id: 'scan_sup_2',
+        staffId: 'staff_1',
+        staffName: 'Ali',
+        supplierId: 'sup_2',
+        supplierName: 'Ladang Baru',
+        fruit: 'Banana',
+        grade: FruitGrade.a,
+        status: InspectionStatus.good,
+        aiConfidence: 0.95,
+        timestamp: DateTime.now(),
+      );
+
+      final deducted1 = await repo.syncFromScanInspection(scanBaru);
+      expect(deducted1, equals('BATCH-BARU-1'));
+
+      var incomingList = await repo.watchIncomingAll().first;
+      expect(incomingList.firstWhere((b) => b.batchId == 'BATCH-BARU-1').remainingQty, equals(9));
+      expect(incomingList.firstWhere((b) => b.batchId == 'BATCH-LAMA-OLD').remainingQty, equals(5));
+      expect(incomingList.firstWhere((b) => b.batchId == 'BATCH-LAMA-NEW').remainingQty, equals(6));
+
+      // 2. Scan as Ladang Lama (sup_1): FIFO deducts BATCH-LAMA-OLD (not BATCH-LAMA-NEW) & creates separate Part 2 batch
+      final scanLama = InspectionModel(
+        id: 'scan_sup_1',
+        staffId: 'staff_1',
+        staffName: 'Ali',
+        supplierId: 'sup_1',
+        supplierName: 'Ladang Lama',
+        fruit: 'Banana',
+        grade: FruitGrade.a,
+        status: InspectionStatus.ripe,
+        aiConfidence: 0.94,
+        timestamp: DateTime.now(),
+      );
+
+      final deducted2 = await repo.syncFromScanInspection(scanLama);
+      expect(deducted2, equals('BATCH-LAMA-OLD'));
+
+      incomingList = await repo.watchIncomingAll().first;
+      final oldLama = incomingList.firstWhere((b) => b.batchId == 'BATCH-LAMA-OLD');
+      expect(oldLama.inspectedQty, equals(1));
+      expect(oldLama.remainingQty, equals(4));
+      expect(oldLama.status, equals('Sedang Diperiksa'));
+      expect(incomingList.firstWhere((b) => b.batchId == 'BATCH-LAMA-NEW').remainingQty, equals(6));
+
+      // Verify Part 2 separates inspected batches by supplier
+      var inspectedList = await repo.watchAll().first;
+      expect(inspectedList.length, equals(2));
+      expect(inspectedList.firstWhere((x) => x.supplierId == 'sup_2').good, equals(1));
+      expect(inspectedList.firstWhere((x) => x.supplierId == 'sup_1').ripe, equals(1));
+
+      // Duplicate scan ID must NOT double-deduct Part 1 or double-increment Part 2
+      final dupResult = await repo.syncFromScanInspection(scanLama);
+      expect(dupResult, isNull);
+      incomingList = await repo.watchIncomingAll().first;
+      expect(incomingList.firstWhere((b) => b.batchId == 'BATCH-LAMA-OLD').remainingQty, equals(4));
+      inspectedList = await repo.watchAll().first;
+      expect(inspectedList.firstWhere((x) => x.supplierId == 'sup_1').totalQty, equals(1));
+
+      // 3. Scanning Oren as sup_1 (who has 0 Oren pending) must NOT touch sup_3's Oren stock
+      final scanNoStock = InspectionModel(
+        id: 'scan_no_stock',
+        staffId: 'staff_1',
+        staffName: 'Ali',
+        supplierId: 'sup_1',
+        supplierName: 'Ladang Lama',
+        fruit: 'Orange',
+        grade: FruitGrade.defective,
+        status: InspectionStatus.rotten,
+        aiConfidence: 0.91,
+        timestamp: DateTime.now(),
+      );
+      final deducted3 = await repo.syncFromScanInspection(scanNoStock);
+      expect(deducted3, isNull);
+      incomingList = await repo.watchIncomingAll().first;
+      expect(incomingList.firstWhere((b) => b.batchId == 'BATCH-OREN-1').remainingQty, equals(4));
+
+      // Part 2 still records the inspected fruit under sup_1
+      inspectedList = await repo.watchAll().first;
+      expect(
+        inspectedList.any((x) => x.supplierId == 'sup_1' && x.rotten == 1),
+        isTrue,
+      );
+    });
+
+    test('Completes FIFO incoming batch to Selesai, rolls over to next batch, and stays safe at 0', () async {
+      final repo = InventoryRepository(isFirebaseAvailable: false);
+
+      await repo.addIncoming(
+        IncomingInventoryModel(
+          id: '',
+          batchId: 'BATCH-FIRST',
+          fruit: 'Pisang',
+          receivedQty: 1,
+          inspectedQty: 0,
+          arrivalDate: DateTime.now().subtract(const Duration(days: 1)),
+          lastUpdated: DateTime.now(),
+        ),
+      );
+      await repo.addIncoming(
+        IncomingInventoryModel(
+          id: '',
+          batchId: 'BATCH-SECOND',
+          fruit: 'Pisang',
+          receivedQty: 1,
+          inspectedQty: 0,
+          arrivalDate: DateTime.now(),
+          lastUpdated: DateTime.now(),
+        ),
+      );
+
+      // Scan 1 exhausts BATCH-FIRST -> Selesai (remaining 0)
+      await repo.syncFromScanInspection(
+        InspectionModel(
+          id: 's1',
+          staffId: 'u1',
+          staffName: 'Staff',
+          supplierId: '',
+          supplierName: '',
+          fruit: 'Pisang',
+          grade: FruitGrade.a,
+          status: InspectionStatus.good,
+          aiConfidence: 0.9,
+          timestamp: DateTime.now(),
+        ),
+      );
+      var incomingList = await repo.watchIncomingAll().first;
+      final first = incomingList.firstWhere((b) => b.batchId == 'BATCH-FIRST');
+      expect(first.inspectedQty, equals(1));
+      expect(first.remainingQty, equals(0));
+      expect(first.status, equals('Selesai'));
+
+      // Scan 2 rolls over to BATCH-SECOND -> Selesai
+      await repo.syncFromScanInspection(
+        InspectionModel(
+          id: 's2',
+          staffId: 'u1',
+          staffName: 'Staff',
+          supplierId: '',
+          supplierName: '',
+          fruit: 'Pisang',
+          grade: FruitGrade.a,
+          status: InspectionStatus.ripe,
+          aiConfidence: 0.9,
+          timestamp: DateTime.now(),
+        ),
+      );
+      incomingList = await repo.watchIncomingAll().first;
+      final second = incomingList.firstWhere((b) => b.batchId == 'BATCH-SECOND');
+      expect(second.inspectedQty, equals(1));
+      expect(second.remainingQty, equals(0));
+      expect(second.status, equals('Selesai'));
+
+      // Scan 3 with no pending incoming stock still adds to Part 2 without negative balance
+      await repo.syncFromScanInspection(
+        InspectionModel(
+          id: 's3',
+          staffId: 'u1',
+          staffName: 'Staff',
+          supplierId: '',
+          supplierName: '',
+          fruit: 'Pisang',
+          grade: FruitGrade.b,
+          status: InspectionStatus.unripe,
+          aiConfidence: 0.88,
+          timestamp: DateTime.now(),
+        ),
+      );
+      incomingList = await repo.watchIncomingAll().first;
+      expect(incomingList.every((b) => b.remainingQty == 0), isTrue);
+
+      final inspectedList = await repo.watchAll().first;
+      expect(inspectedList.first.totalQty, equals(3));
+      expect(inspectedList.first.good, equals(1));
+      expect(inspectedList.first.ripe, equals(1));
+      expect(inspectedList.first.unripe, equals(1));
+    });
+
     test('InventoryMetrics calculates grand totals and batch counts correctly', () {
       final items = [
         InventoryModel(

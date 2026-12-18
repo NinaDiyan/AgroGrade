@@ -687,15 +687,82 @@ class InventoryRepository {
 
   // ── Fruit Detection Automatic Sync ────────────────────────────────────────
 
+  static bool _matchesSupplier(
+    String itemSupplierId,
+    String itemSupplierName,
+    String targetSupplierId,
+    String targetSupplierName,
+  ) {
+    final targetLower = targetSupplierName.trim().toLowerCase();
+    if (targetSupplierId.isNotEmpty && itemSupplierId == targetSupplierId) {
+      return true;
+    }
+    if (targetLower.isNotEmpty &&
+        itemSupplierName.trim().toLowerCase() == targetLower) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Returns the index of the oldest pending incoming batch (FIFO by `arrivalDate`)
+  /// matching [normalizedFruit] that still has `remainingQty > 0`, or `-1` if none.
+  /// Strictly filters by [supplierId]/[supplierName] when provided.
+  static int _findFifoPendingIncomingIndex(
+    List<IncomingInventoryModel> list,
+    String normalizedFruit,
+    String supplierId,
+    String supplierName,
+  ) {
+    final hasSupplierFilter =
+        supplierId.isNotEmpty || supplierName.trim().isNotEmpty;
+    final candidates = <int>[];
+    for (int i = 0; i < list.length; i++) {
+      final item = list[i];
+      if (InspectionRepository.normalizeFruit(item.fruit) != normalizedFruit ||
+          item.remainingQty <= 0) {
+        continue;
+      }
+      if (hasSupplierFilter &&
+          !_matchesSupplier(
+            item.supplierId,
+            item.supplierName,
+            supplierId,
+            supplierName,
+          )) {
+        continue;
+      }
+      candidates.add(i);
+    }
+    if (candidates.isEmpty) return -1;
+
+    candidates.sort((aIdx, bIdx) {
+      final a = list[aIdx];
+      final b = list[bIdx];
+      final dateCmp = a.arrivalDate.compareTo(b.arrivalDate);
+      if (dateCmp != 0) return dateCmp;
+      final batchCmp = a.batchId.compareTo(b.batchId);
+      if (batchCmp != 0) return batchCmp;
+      return a.id.compareTo(b.id);
+    });
+
+    return candidates.first;
+  }
+
   /// Synchronize fruit detection scan directly into Firebase real-time inventory.
-  /// Prevents duplicate updates from the same scanning transaction.
-  Future<void> syncFromScanInspection(InspectionModel inspection) async {
+  /// Automatically deducts 1 PCS (FIFO, supplier-matched) from Part 1 (Incoming Stock)
+  /// when available and increments Part 2 (Graded Stock) atomically while preventing duplicate scans.
+  /// Returns the deducted incoming `batchId`, or `null` if none matched or duplicate.
+  Future<String?> syncFromScanInspection(InspectionModel inspection) async {
     final scanLogDocId = 'scan_${inspection.id}';
 
-    // Normalize fruit name (e.g., 'Banana' or 'Orange')
+    // Raw & normalized fruit name (e.g. 'Banana' -> 'Pisang', 'Orange' -> 'Oren')
     final fruitName = inspection.fruit.trim().isNotEmpty
         ? inspection.fruit.trim()
         : 'Banana';
+    final normalizedFruit = InspectionRepository.normalizeFruit(fruitName);
+    final hasSupplier =
+        inspection.supplierId.isNotEmpty ||
+        inspection.supplierName.trim().isNotEmpty;
 
     // Quality category
     final isGood = inspection.status == InspectionStatus.good;
@@ -716,13 +783,52 @@ class InventoryRepository {
       if (_mockHistory.any((h) => h.id == scanLogDocId)) {
         debugPrint(
             '[InventoryRepository] Duplicate scan ignored: ${inspection.id}');
-        return;
+        return null;
       }
 
-      // Find or create batch in mock
-      final idx = _mockInventory.indexWhere(
-        (x) => x.fruit.toLowerCase() == fruitName.toLowerCase(),
+      // 1. Auto-deduct 1 PCS from oldest matching pending incoming batch (FIFO)
+      String? deductedBatchId;
+      String? deductedSupplierId;
+      String? deductedSupplierName;
+      String? deductedLocation;
+
+      final incIdx = _findFifoPendingIncomingIndex(
+        _mockIncoming,
+        normalizedFruit,
+        inspection.supplierId,
+        inspection.supplierName,
       );
+      if (incIdx != -1) {
+        final inc = _mockIncoming[incIdx];
+        final newInspectedQty = inc.inspectedQty + 1;
+        _mockIncoming[incIdx] = inc.copyWith(
+          inspectedQty: newInspectedQty,
+          status: IncomingInventoryModel.calculateStatus(
+            inc.receivedQty,
+            newInspectedQty,
+          ),
+          lastUpdated: DateTime.now(),
+        );
+        _mockIncomingStream.add(List.unmodifiable(_mockIncoming));
+        deductedBatchId = inc.batchId;
+        deductedSupplierId = inc.supplierId;
+        deductedSupplierName = inc.supplierName;
+        deductedLocation = inc.location;
+      }
+
+      // 2. Find or create Part 2 batch using normalized fruit & supplier matching
+      final idx = _mockInventory.indexWhere((x) {
+        if (InspectionRepository.normalizeFruit(x.fruit) != normalizedFruit) {
+          return false;
+        }
+        if (!hasSupplier) return true;
+        return _matchesSupplier(
+          x.supplierId,
+          x.supplierName,
+          inspection.supplierId,
+          inspection.supplierName,
+        );
+      });
 
       InventoryModel target;
       int prevQty = 0;
@@ -750,9 +856,15 @@ class InventoryRepository {
           unripe: isUnripe ? 1 : 0,
           rotten: isRotten ? 1 : 0,
           totalQty: 1,
-          supplierId: inspection.supplierId,
-          supplierName: inspection.supplierName,
-          location: 'Warehouse A',
+          supplierId: (deductedSupplierId != null && deductedSupplierId.isNotEmpty)
+              ? deductedSupplierId
+              : inspection.supplierId,
+          supplierName: (deductedSupplierName != null && deductedSupplierName.isNotEmpty)
+              ? deductedSupplierName
+              : inspection.supplierName,
+          location: (deductedLocation != null && deductedLocation.isNotEmpty)
+              ? deductedLocation
+              : 'Warehouse A',
           date: inspection.timestamp,
           lastUpdated: DateTime.now(),
         );
@@ -761,6 +873,9 @@ class InventoryRepository {
 
       _mockInventoryStream.add(List.unmodifiable(_mockInventory));
 
+      final deductNote = deductedBatchId != null
+          ? ' • Auto-deducted 1 PCS from $deductedBatchId'
+          : '';
       _mockHistory.insert(
         0,
         InventoryHistoryModel(
@@ -772,7 +887,7 @@ class InventoryRepository {
           previousQty: prevQty,
           newQty: target.totalQty,
           changeDetails:
-              'Scanned 1 $qualityLabel $fruitName (Inspector: ${inspection.staffName})',
+              'Scanned 1 $qualityLabel $fruitName (Inspector: ${inspection.staffName})$deductNote',
           timestamp: inspection.timestamp,
           performedBy: inspection.staffName.isNotEmpty
               ? inspection.staffName
@@ -780,92 +895,198 @@ class InventoryRepository {
         ),
       );
       _mockHistoryStream.add(List.unmodifiable(_mockHistory));
-      return;
+      return deductedBatchId;
     }
 
-    // Firebase Firestore Deduplication check
+    // Firebase Firestore atomic transaction: FIFO deduct Part 1 + increment Part 2 + history log
     try {
-      final historyDoc = await _historyCollection.doc(scanLogDocId).get();
-      if (historyDoc.exists) {
-        debugPrint(
-            '[InventoryRepository] Duplicate scan inspection already processed: ${inspection.id}');
-        return;
+      final historyRef = _historyCollection.doc(scanLogDocId);
+
+      // Pre-select FIFO candidate incoming batch (Part 1)
+      final incomingSnap = await _incomingCollection.get();
+      final incomingModels =
+          incomingSnap.docs.map(IncomingInventoryModel.fromFirestore).toList();
+      final fifoIdx = _findFifoPendingIncomingIndex(
+        incomingModels,
+        normalizedFruit,
+        inspection.supplierId,
+        inspection.supplierName,
+      );
+      final DocumentReference<Map<String, dynamic>>? candidateIncomingRef =
+          fifoIdx != -1 ? incomingSnap.docs[fifoIdx].reference : null;
+
+      // Pre-select matching Part 2 inventory batch
+      final invSnap = await _collection.get();
+      DocumentReference<Map<String, dynamic>>? existingInvRef;
+      for (final doc in invSnap.docs) {
+        final model = InventoryModel.fromFirestore(doc);
+        if (InspectionRepository.normalizeFruit(model.fruit) !=
+            normalizedFruit) {
+          continue;
+        }
+        if (!hasSupplier) {
+          existingInvRef = doc.reference;
+          break;
+        }
+        if (_matchesSupplier(
+          model.supplierId,
+          model.supplierName,
+          inspection.supplierId,
+          inspection.supplierName,
+        )) {
+          existingInvRef = doc.reference;
+          break;
+        }
       }
 
-      // Query for an existing inventory record for this fruit
-      final querySnapshot = await _collection
-          .where('fruit', isEqualTo: fruitName)
-          .limit(1)
-          .get();
+      String? loggedBatchId;
+      String? loggedDeductedBatchId;
+      bool wasDuplicate = false;
 
-      String targetInvId;
-      String batchId;
-      int prevQty = 0;
-      int newQty = 1;
+      await _db.runTransaction((tx) async {
+        // 1. Reads first (Firestore transaction requirement)
+        final histSnap = await tx.get(historyRef);
+        if (histSnap.exists) {
+          wasDuplicate = true;
+          return;
+        }
 
-      if (querySnapshot.docs.isNotEmpty) {
-        final existingDoc = querySnapshot.docs.first;
-        targetInvId = existingDoc.id;
-        final currModel = InventoryModel.fromFirestore(existingDoc);
-        batchId = currModel.batchId;
-        prevQty = currModel.totalQty;
-        newQty = prevQty + 1;
+        final DocumentSnapshot<Map<String, dynamic>>? freshIncomingSnap =
+            candidateIncomingRef != null
+                ? await tx.get(candidateIncomingRef)
+                : null;
+        final DocumentSnapshot<Map<String, dynamic>>? freshInvSnap =
+            existingInvRef != null ? await tx.get(existingInvRef) : null;
 
-        // Atomic increments to prevent race conditions during simultaneous scans
-        final updateMap = <String, dynamic>{
-          'lastUpdated': FieldValue.serverTimestamp(),
-          'totalQty': FieldValue.increment(1),
-          'qty': FieldValue.increment(1),
-        };
-        if (isGood) updateMap['good'] = FieldValue.increment(1);
-        if (isRipe) updateMap['ripe'] = FieldValue.increment(1);
-        if (isUnripe) updateMap['unripe'] = FieldValue.increment(1);
-        if (isRotten) updateMap['rotten'] = FieldValue.increment(1);
+        // 2. Compute Part 1 FIFO deduction
+        bool shouldDeductIncoming = false;
+        int newIncomingInspectedQty = 0;
+        String newIncomingStatus = 'Menunggu Pemeriksaan';
+        String? deductedBatchId;
+        String? deductedSupplierId;
+        String? deductedSupplierName;
+        String? deductedLocation;
 
-        await _collection.doc(targetInvId).update(updateMap);
-      } else {
-        // Create new batch for this fruit
-        batchId = generateBatchId();
-        final newBatch = InventoryModel(
-          id: '',
-          batchId: batchId,
-          fruit: fruitName,
-          good: isGood ? 1 : 0,
-          ripe: isRipe ? 1 : 0,
-          unripe: isUnripe ? 1 : 0,
-          rotten: isRotten ? 1 : 0,
-          totalQty: 1,
-          date: inspection.timestamp,
-          lastUpdated: DateTime.now(),
-          supplierId: inspection.supplierId,
-          supplierName: inspection.supplierName,
-          location: 'Warehouse A',
-          status: 'Available',
-        );
-        final docRef = await _collection.add(newBatch.toMap());
-        targetInvId = docRef.id;
-      }
+        if (freshIncomingSnap != null && freshIncomingSnap.exists) {
+          final currInc = IncomingInventoryModel.fromFirestore(freshIncomingSnap);
+          if (currInc.remainingQty > 0) {
+            shouldDeductIncoming = true;
+            newIncomingInspectedQty = currInc.inspectedQty + 1;
+            newIncomingStatus = IncomingInventoryModel.calculateStatus(
+              currInc.receivedQty,
+              newIncomingInspectedQty,
+            );
+            deductedBatchId = currInc.batchId;
+            deductedSupplierId = currInc.supplierId;
+            deductedSupplierName = currInc.supplierName;
+            deductedLocation = currInc.location;
+          }
+        }
 
-      // Atomic write to inventory_history with doc ID scan_{inspectionId} to guarantee idempotency
-      await _historyCollection.doc(scanLogDocId).set({
-        'inventoryId': targetInvId,
-        'batchId': batchId,
-        'fruit': fruitName,
-        'action': 'SCAN_DETECTION',
-        'previousQty': prevQty,
-        'newQty': newQty,
-        'changeDetails':
-            'Scanned 1 $qualityLabel $fruitName (Inspector: ${inspection.staffName})',
-        'timestamp': Timestamp.fromDate(inspection.timestamp),
-        'performedBy': inspection.staffName.isNotEmpty
-            ? inspection.staffName
-            : 'Fruit Scanner',
+        // 3. Compute Part 2 graded increment
+        DocumentReference<Map<String, dynamic>> targetInvRef;
+        String batchId;
+        int prevQty = 0;
+        int newQty = 1;
+        Map<String, dynamic>? invUpdateMap;
+        Map<String, dynamic>? invCreateMap;
+
+        if (freshInvSnap != null && freshInvSnap.exists) {
+          targetInvRef = freshInvSnap.reference;
+          final currModel = InventoryModel.fromFirestore(freshInvSnap);
+          batchId = currModel.batchId;
+          prevQty = currModel.totalQty;
+          newQty = prevQty + 1;
+
+          invUpdateMap = <String, dynamic>{
+            'lastUpdated': FieldValue.serverTimestamp(),
+            'totalQty': newQty,
+            'qty': newQty,
+            'status': InventoryModel.calculateStatus(newQty),
+            if (isGood) 'good': currModel.good + 1,
+            if (isRipe) 'ripe': currModel.ripe + 1,
+            if (isUnripe) 'unripe': currModel.unripe + 1,
+            if (isRotten) 'rotten': currModel.rotten + 1,
+          };
+        } else {
+          targetInvRef = _collection.doc();
+          batchId = generateBatchId();
+          final newBatch = InventoryModel(
+            id: targetInvRef.id,
+            batchId: batchId,
+            fruit: normalizedFruit,
+            good: isGood ? 1 : 0,
+            ripe: isRipe ? 1 : 0,
+            unripe: isUnripe ? 1 : 0,
+            rotten: isRotten ? 1 : 0,
+            totalQty: 1,
+            date: inspection.timestamp,
+            lastUpdated: DateTime.now(),
+            supplierId: (deductedSupplierId != null && deductedSupplierId.isNotEmpty)
+                ? deductedSupplierId
+                : inspection.supplierId,
+            supplierName: (deductedSupplierName != null && deductedSupplierName.isNotEmpty)
+                ? deductedSupplierName
+                : inspection.supplierName,
+            location: (deductedLocation != null && deductedLocation.isNotEmpty)
+                ? deductedLocation
+                : 'Warehouse A',
+            status: InventoryModel.calculateStatus(1),
+          );
+          invCreateMap = newBatch.toMap();
+        }
+
+        // 4. Execute writes atomically
+        if (invUpdateMap != null) {
+          tx.update(targetInvRef, invUpdateMap);
+        } else if (invCreateMap != null) {
+          tx.set(targetInvRef, invCreateMap);
+        }
+
+        if (shouldDeductIncoming) {
+          tx.update(candidateIncomingRef!, {
+            'inspectedQty': newIncomingInspectedQty,
+            'status': newIncomingStatus,
+            'lastUpdated': FieldValue.serverTimestamp(),
+          });
+        }
+
+        final deductNote = deductedBatchId != null
+            ? ' • Auto-deducted 1 PCS from $deductedBatchId'
+            : '';
+        tx.set(historyRef, {
+          'inventoryId': targetInvRef.id,
+          'batchId': batchId,
+          'fruit': normalizedFruit,
+          'action': 'SCAN_DETECTION',
+          'previousQty': prevQty,
+          'newQty': newQty,
+          'changeDetails':
+              'Scanned 1 $qualityLabel $normalizedFruit (Inspector: ${inspection.staffName})$deductNote',
+          'timestamp': Timestamp.fromDate(inspection.timestamp),
+          'performedBy': inspection.staffName.isNotEmpty
+              ? inspection.staffName
+              : 'Fruit Scanner',
+        });
+
+        loggedBatchId = batchId;
+        loggedDeductedBatchId = deductedBatchId;
       });
 
+      if (wasDuplicate) {
+        debugPrint(
+            '[InventoryRepository] Duplicate scan inspection already processed: ${inspection.id}');
+        return null;
+      }
+
       debugPrint(
-          '[InventoryRepository] Successfully synced scan ${inspection.id} to batch $batchId ($fruitName +1 $qualityLabel)');
+        '[InventoryRepository] Successfully synced scan ${inspection.id} to batch $loggedBatchId ($normalizedFruit +1 $qualityLabel)'
+        '${loggedDeductedBatchId != null ? ' | auto-deducted 1 PCS from $loggedDeductedBatchId' : ' | no pending incoming stock to deduct'}',
+      );
+      return loggedDeductedBatchId;
     } catch (e) {
       debugPrint('[InventoryRepository] Error in syncFromScanInspection: $e');
+      return null;
     }
   }
 

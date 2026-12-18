@@ -15,9 +15,25 @@ import '../../../core/services/ai_service.dart';
 import '../../../core/services/firestore_service.dart';
 import '../../../core/services/storage_service.dart';
 import '../../../shared/models/inspection_model.dart';
+import '../../../shared/models/supplier_model.dart';
+import '../../../shared/models/incoming_inventory_model.dart';
 import '../../../core/providers/inspection_providers.dart';
 import '../../../core/providers/inventory_providers.dart';
+import '../../../core/providers/supplier_providers.dart';
+import '../../../core/repositories/inspection_repository.dart';
 import '../../auth/auth_provider.dart';
+
+class _SupplierOption {
+  final String id;
+  final String name;
+  final String location;
+
+  const _SupplierOption({
+    required this.id,
+    required this.name,
+    this.location = '',
+  });
+}
 
 /// Simulated camera screen — ready to swap in real camera plugin later.
 class CameraScreen extends ConsumerStatefulWidget {
@@ -34,6 +50,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
   bool _isSaving = false;
   FruitClassification? _result;
   String? _capturedImagePath;
+  _SupplierOption? _selectedSupplier;
   final _picker = ImagePicker();
   bool _isCameraLoading = true;
 
@@ -140,6 +157,28 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
   }
 
   Future<void> _captureAndAnalyse({required ImageSource source}) async {
+    if (_selectedSupplier == null) {
+      final t = ref.read(translationsProvider);
+      debugPrint('[CameraScreen] Blocked capture/upload: no supplier selected.');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t.pick(
+              'Please select a supplier before capturing or uploading an image.',
+              'Sila pilih pembekal terlebih dahulu sebelum menangkap atau memuat naik gambar.',
+            ),
+            style: const TextStyle(color: Colors.white),
+          ),
+          backgroundColor: const Color(0xFFD97706),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          margin: const EdgeInsets.all(16),
+        ),
+      );
+      await _showSupplierPickerSheet();
+      return;
+    }
+
     setState(() => _isAnalysing = true);
     try {
       XFile? xFile;
@@ -304,8 +343,8 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
       id: inspectionId,
       staffId: staffId,
       staffName: staffName,
-      supplierId: 'sup_1',
-      supplierName: 'OrchardPro Farms',
+      supplierId: _selectedSupplier?.id ?? '',
+      supplierName: _selectedSupplier?.name ?? '',
       fruit: _result!.fruitType[0].toUpperCase() + _result!.fruitType.substring(1),
       grade: _mapGrade(_result!.grade),
       status: _deriveInspectionStatus(_result!),
@@ -316,19 +355,29 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
 
     try {
       await ref.read(inspectionRepoProvider).addInspection(inspection);
-      // Automatically synchronize fruit detection to real-time inventory in Firebase
+      // Automatically synchronize fruit detection to real-time inventory (auto-deduct Part 1 -> Part 2)
+      String? deductedBatchId;
       try {
-        await ref.read(inventoryRepoProvider).syncFromScanInspection(inspection);
+        deductedBatchId = await ref.read(inventoryRepoProvider).syncFromScanInspection(inspection);
       } catch (e) {
         debugPrint('[CameraScreen] Inventory sync failed (non-critical): $e');
       }
       ref.invalidate(todayCountsProvider);
 
       if (mounted) {
+        final successMsg = deductedBatchId != null
+            ? t.pick(
+                'Inspection saved! (-1 PCS from $deductedBatchId)',
+                'Pemeriksaan disimpan! (-1 PCS dari $deductedBatchId)',
+              )
+            : t.pick(
+                'Inspection saved successfully!',
+                'Pemeriksaan berjaya disimpan!',
+              );
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              t.pick('Inspection saved successfully!', 'Pemeriksaan berjaya disimpan!'),
+              successMsg,
               style: const TextStyle(color: Colors.white),
             ),
             backgroundColor: AppColors.success,
@@ -429,15 +478,22 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  _glassButton(
-                    icon: Icons.arrow_back_ios_new_rounded,
-                    onTap: () => context.go(AppRoutes.staffHome),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _glassButton(
+                        icon: Icons.arrow_back_ios_new_rounded,
+                        onTap: () => context.go(AppRoutes.staffHome),
+                      ),
+                      _pill(t.pick('AI Vision · Active', 'Visi AI · Aktif'), isActive: true),
+                      _glassButton(icon: Icons.flash_off_rounded, onTap: () {}),
+                    ],
                   ),
-                  _pill(t.pick('AI Vision · Active', 'Visi AI · Aktif'), isActive: true),
-                  _glassButton(icon: Icons.flash_off_rounded, onTap: () {}),
+                  const SizedBox(height: 10),
+                  _buildSupplierPill(t),
                 ],
               ),
             ),
@@ -591,6 +647,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
             _ResultSheet(
               result: _result!,
               imagePath: _capturedImagePath,
+              supplierName: _selectedSupplier?.name,
               isSaving: _isSaving,
               onClose: () {
                 if (!_isSaving) {
@@ -659,6 +716,371 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
           ),
         ),
       ),
+    );
+  }
+
+  Map<String, int> _pendingFruitSummary(
+    _SupplierOption option,
+    List<IncomingInventoryModel> incoming,
+  ) {
+    final lowerName = option.name.trim().toLowerCase();
+    final Map<String, int> counts = {};
+    for (final item in incoming) {
+      if (item.remainingQty <= 0) continue;
+      final idMatch = option.id.isNotEmpty && item.supplierId == option.id;
+      final nameMatch =
+          lowerName.isNotEmpty && item.supplierName.trim().toLowerCase() == lowerName;
+      if (!idMatch && !nameMatch) continue;
+      final normalizedFruit = InspectionRepository.normalizeFruit(item.fruit);
+      counts[normalizedFruit] = (counts[normalizedFruit] ?? 0) + item.remainingQty;
+    }
+    return counts;
+  }
+
+  List<_SupplierOption> _buildSupplierOptions(
+    List<SupplierModel> suppliers,
+    List<IncomingInventoryModel> incoming,
+  ) {
+    final Map<String, _SupplierOption> merged = {};
+
+    for (final s in suppliers) {
+      if (!s.isActive || s.name.trim().isEmpty) continue;
+      final key = s.name.trim().toLowerCase();
+      merged[key] = _SupplierOption(
+        id: s.id,
+        name: s.name.trim(),
+        location: s.location.trim(),
+      );
+    }
+
+    for (final inc in incoming) {
+      if (inc.remainingQty <= 0 || inc.supplierName.trim().isEmpty) continue;
+      final key = inc.supplierName.trim().toLowerCase();
+      merged.putIfAbsent(
+        key,
+        () => _SupplierOption(
+          id: inc.supplierId,
+          name: inc.supplierName.trim(),
+          location: inc.location.trim(),
+        ),
+      );
+    }
+
+    final list = merged.values.toList();
+    list.sort((a, b) {
+      final aHasStock = _pendingFruitSummary(a, incoming).isNotEmpty;
+      final bHasStock = _pendingFruitSummary(b, incoming).isNotEmpty;
+      if (aHasStock != bHasStock) return aHasStock ? -1 : 1;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return list;
+  }
+
+  Widget _buildSupplierPill(AppTranslations t) {
+    final hasSelection = _selectedSupplier != null;
+    final incomingList = ref.watch(incomingInventoryProvider).value ?? [];
+    final pendingMap = hasSelection
+        ? _pendingFruitSummary(_selectedSupplier!, incomingList)
+        : const <String, int>{};
+    final totalPending = pendingMap.values.fold<int>(0, (a, b) => a + b);
+
+    return GestureDetector(
+      key: const ValueKey('camera_supplier_selector'),
+      onTap: _showSupplierPickerSheet,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        constraints: const BoxConstraints(maxWidth: 320),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: hasSelection
+                ? AppColors.mint.withValues(alpha: 0.75)
+                : const Color(0xFFF59E0B).withValues(alpha: 0.75),
+            width: 1.2,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.local_shipping_outlined,
+              size: 16,
+              color: hasSelection ? AppColors.mint : const Color(0xFFFBBF24),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                hasSelection
+                    ? (totalPending > 0
+                        ? '${_selectedSupplier!.name} ($totalPending)'
+                        : _selectedSupplier!.name)
+                    : t.pick('Select Supplier', 'Pilih Pembekal'),
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 18,
+              color: Colors.white70,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showSupplierPickerSheet() async {
+    debugPrint('[CameraScreen] Action: Opening supplier picker sheet.');
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        return Consumer(
+          builder: (ctx, sheetRef, _) {
+            final t = sheetRef.watch(translationsProvider);
+            final isDark = Theme.of(ctx).brightness == Brightness.dark;
+            final suppliersAsync = sheetRef.watch(suppliersProvider);
+            final incomingList =
+                sheetRef.watch(incomingInventoryProvider).value ?? [];
+            final suppliers = suppliersAsync.value ?? [];
+            final options = _buildSupplierOptions(suppliers, incomingList);
+
+            return Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.72,
+              ),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF14241B) : AppColors.beigeSurface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(top: 12, bottom: 14),
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white24 : AppColors.beigeDark,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: AppColors.forest.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              Icons.local_shipping_outlined,
+                              color: isDark ? AppColors.mint : AppColors.forest,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  t.pick('Select Supplier', 'Pilih Pembekal'),
+                                  style: AppTextStyles.titleMedium.copyWith(
+                                    color: isDark ? Colors.white : AppColors.forest,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  t.pick(
+                                    'Stock will auto-deduct from this supplier after saving each inspection.',
+                                    'Stok akan ditolak automatik daripada pembekal ini selepas setiap pemeriksaan disimpan.',
+                                  ),
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: isDark
+                                        ? Colors.white70
+                                        : AppColors.slate.withValues(alpha: 0.65),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Divider(height: 1),
+                    if (suppliersAsync.isLoading && options.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (options.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(28),
+                        child: Center(
+                          child: Text(
+                            t.pick(
+                              'No active suppliers found. Please ask admin to add a supplier or incoming stock.',
+                              'Tiada pembekal aktif dijumpai. Sila minta admin tambah pembekal atau stok masuk.',
+                            ),
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: isDark
+                                  ? Colors.white70
+                                  : AppColors.slate.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Flexible(
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          itemCount: options.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 8),
+                          itemBuilder: (_, idx) {
+                            final opt = options[idx];
+                            final isSelected = _selectedSupplier != null &&
+                                ((opt.id.isNotEmpty && _selectedSupplier!.id == opt.id) ||
+                                    _selectedSupplier!.name.trim().toLowerCase() ==
+                                        opt.name.trim().toLowerCase());
+                            final pendingMap = _pendingFruitSummary(opt, incomingList);
+                            final hasPending = pendingMap.isNotEmpty;
+                            final pendingText = hasPending
+                                ? pendingMap.entries
+                                    .map((e) => '${e.key}: ${e.value}')
+                                    .join(' · ')
+                                : t.pick('No pending stock', 'Tiada stok tertunggak');
+
+                            return Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () {
+                                  setState(() => _selectedSupplier = opt);
+                                  debugPrint(
+                                    '[CameraScreen] Action: Selected supplier "${opt.name}" (${opt.id}).',
+                                  );
+                                  Navigator.of(ctx).pop();
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? AppColors.forest.withValues(alpha: isDark ? 0.35 : 0.08)
+                                        : (isDark ? const Color(0xFF1A2E23) : Colors.white),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? (isDark ? AppColors.mint : AppColors.forest)
+                                          : (isDark ? Colors.white12 : AppColors.beigeBorder),
+                                      width: isSelected ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              opt.name,
+                                              style: AppTextStyles.titleMedium.copyWith(
+                                                fontSize: 15,
+                                                color: isDark ? Colors.white : AppColors.slate,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            if (opt.location.isNotEmpty) ...[
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                opt.location,
+                                                style: AppTextStyles.bodySmall.copyWith(
+                                                  color: isDark
+                                                      ? Colors.white60
+                                                      : AppColors.slate.withValues(alpha: 0.6),
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ],
+                                            const SizedBox(height: 6),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 3,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: hasPending
+                                                    ? const Color(0xFF10B981)
+                                                        .withValues(alpha: isDark ? 0.22 : 0.12)
+                                                    : (isDark
+                                                        ? Colors.white10
+                                                        : AppColors.beigeDark.withValues(alpha: 0.5)),
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                hasPending
+                                                    ? '${t.pick('Pending', 'Tertunggak')}: $pendingText'
+                                                    : pendingText,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: hasPending
+                                                      ? (isDark
+                                                          ? const Color(0xFF6EE7B7)
+                                                          : const Color(0xFF047857))
+                                                      : (isDark
+                                                          ? Colors.white54
+                                                          : AppColors.slate.withValues(alpha: 0.55)),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Icon(
+                                        isSelected
+                                            ? Icons.check_circle_rounded
+                                            : Icons.radio_button_unchecked_rounded,
+                                        color: isSelected
+                                            ? (isDark ? AppColors.mint : AppColors.forest)
+                                            : (isDark ? Colors.white30 : AppColors.beigeDark),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }
@@ -789,6 +1211,7 @@ class _Corner extends StatelessWidget {
 class _ResultSheet extends ConsumerWidget {
   final FruitClassification result;
   final String? imagePath;
+  final String? supplierName;
   final bool isSaving;
   final VoidCallback onClose;
   final VoidCallback onSave;
@@ -796,6 +1219,7 @@ class _ResultSheet extends ConsumerWidget {
   const _ResultSheet({
     required this.result,
     this.imagePath,
+    this.supplierName,
     required this.isSaving,
     required this.onClose,
     required this.onSave,
@@ -982,6 +1406,26 @@ class _ResultSheet extends ConsumerWidget {
                           ),
                         ],
                       ),
+                      if (supplierName != null && supplierName!.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.local_shipping_outlined,
+                              size: 13,
+                              color: AppColors.forest.withValues(alpha: 0.8),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              supplierName!,
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.forest,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ],

@@ -6,6 +6,8 @@ import '../../../core/providers/settings_providers.dart';
 import '../../../core/services/firestore_service.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/localization/translations.dart';
+import '../../../shared/widgets/user_manual_dialog.dart';
+import '../../../shared/widgets/video_manual_dialog.dart';
 
 class SystemSettingsScreen extends ConsumerStatefulWidget {
   const SystemSettingsScreen({super.key});
@@ -154,18 +156,22 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(t.systemSettings, style: AppTextStyles.headlineMedium.copyWith(color: isDark ? Colors.white : AppColors.adminText)),
-                    Text(t.configureGlobal, style: AppTextStyles.bodySmall.copyWith(color: isDark ? Colors.white70 : AppColors.adminTextMuted)),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.systemSettings, style: AppTextStyles.headlineMedium.copyWith(color: isDark ? Colors.white : AppColors.adminText)),
+                      Text(t.configureGlobal, style: AppTextStyles.bodySmall.copyWith(color: isDark ? Colors.white70 : AppColors.adminTextMuted)),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 12),
                 ElevatedButton.icon(
                   onPressed: _loading ? null : _saveSettings,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: isDark ? AppColors.mint : AppColors.forest,
                     foregroundColor: isDark ? AppColors.forestDark : Colors.white,
+                    minimumSize: const Size(0, 44),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   ),
@@ -341,6 +347,76 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
                   t.offlineModeDesc,
                   _offlineMode,
                   (v) => setState(() => _offlineMode = v),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // ── Admin User Manual Section ──────────────────────────────────────
+            _SectionCard(
+              title: t.pick('Admin User Manual', 'Manual Pengguna Admin'),
+              icon: Icons.menu_book_rounded,
+              children: [
+                Text(
+                  t.pick(
+                    'Step-by-step guide covering Executive Overview, Inventory Part 1 & 2, Suppliers, Quotations, User Permissions, and System Settings.',
+                    'Panduan langkah demi langkah merangkumi Paparan Eksekutif, Inventori Bahagian 1 & 2, Pembekal, Sebut Harga, Kebenaran Pengguna, dan Tetapan Sistem.',
+                  ),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: [
+                      OutlinedButton.icon(
+                        key: const ValueKey('admin_user_manual_button'),
+                        onPressed: () {
+                          debugPrint('[SystemSettingsScreen] Action: Opened Admin User Manual.');
+                          showUserManualDialog(context, role: UserManualRole.admin);
+                        },
+                        icon: const Icon(Icons.menu_book_outlined, size: 18),
+                        label: Text(
+                          t.pick('Open Admin User Manual', 'Buka Manual Pengguna Admin'),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: isDark ? AppColors.mint : AppColors.forest,
+                          side: BorderSide(
+                            color: isDark
+                                ? AppColors.mint.withValues(alpha: 0.4)
+                                : AppColors.forest.withValues(alpha: 0.35),
+                          ),
+                          minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                      ElevatedButton.icon(
+                        key: const ValueKey('admin_video_manual_button'),
+                        onPressed: () {
+                          debugPrint('[SystemSettingsScreen] Action: Opened Admin Video User Manual.');
+                          showVideoManualDialog(context, role: UserManualRole.admin);
+                        },
+                        icon: const Icon(Icons.play_circle_outline_rounded, size: 18),
+                        label: Text(
+                          t.pick('Watch Video Manual', 'Tonton Video Manual'),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isDark ? AppColors.mint : AppColors.forest,
+                          foregroundColor: isDark ? AppColors.forestDark : Colors.white,
+                          minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
