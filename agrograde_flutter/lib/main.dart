@@ -45,7 +45,7 @@ class AgroGradeApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp.router(
-      title: 'AgroGrade',
+      title: 'MobileNet-Based Fruit Quality Inspection and Inventory Analytics Application (AgroGrade)',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,

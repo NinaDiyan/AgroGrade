@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/localization/translations.dart';
 import '../auth/auth_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -62,7 +61,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
-    final t = ref.watch(translationsProvider);
     return Scaffold(
       backgroundColor: AppColors.beige,
       body: Center(
@@ -100,12 +98,16 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    t.pick('AI-Powered Quality Grading', 'Penggredan Kualiti Berkuasa AI'),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Color(0xFF555555),
-                      letterSpacing: 1.2,
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      'MobileNet-Based Fruit Quality Inspection and Inventory Analytics Application',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Color(0xFF555555),
+                        letterSpacing: 0.4,
+                      ),
                     ),
                   ),
                 ],

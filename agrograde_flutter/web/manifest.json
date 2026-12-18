@@ -1,11 +1,11 @@
 {
-    "name": "agrograde",
-    "short_name": "agrograde",
+    "name": "MobileNet-Based Fruit Quality Inspection and Inventory Analytics Application (AgroGrade)",
+    "short_name": "AgroGrade",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "MobileNet-Based Fruit Quality Inspection and Inventory Analytics Application (AgroGrade)",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

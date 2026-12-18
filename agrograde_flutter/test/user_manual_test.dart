@@ -287,7 +287,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('AgroGrade · Nur Ainina binti Mat Diyan (DI240084)'),
+        find.text('MobileNet-Based Fruit Quality Inspection and Inventory Analytics Application (AgroGrade) · Nur Ainina binti Mat Diyan (DI240084)'),
         findsOneWidget,
       );
       expect(find.text('1. Project Overview & AI Model'), findsOneWidget);

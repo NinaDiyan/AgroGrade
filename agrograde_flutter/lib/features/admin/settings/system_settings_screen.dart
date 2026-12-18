@@ -434,8 +434,8 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
               children: [
                 Text(
                   t.pick(
-                    'Full English demonstration of AgroGrade presented by Nur Ainina binti Mat Diyan (DI240084), covering AI scanning, real-time inventory, quotations, and admin controls.',
-                    'Video demonstrasi penuh AgroGrade dalam Bahasa Inggeris oleh Nur Ainina binti Mat Diyan (DI240084), merangkumi imbasan AI, inventori masa nyata, sebut harga, dan kawalan admin.',
+                    'Full English demonstration of MobileNet-Based Fruit Quality Inspection and Inventory Analytics Application (AgroGrade) presented by Nur Ainina binti Mat Diyan (DI240084), covering AI scanning, real-time inventory, quotations, and admin controls.',
+                    'Video demonstrasi penuh MobileNet-Based Fruit Quality Inspection and Inventory Analytics Application (AgroGrade) dalam Bahasa Inggeris oleh Nur Ainina binti Mat Diyan (DI240084), merangkumi imbasan AI, inventori masa nyata, sebut harga, dan kawalan admin.',
                   ),
                   style: AppTextStyles.bodySmall.copyWith(
                     color: isDark ? Colors.white70 : AppColors.adminTextMuted,
