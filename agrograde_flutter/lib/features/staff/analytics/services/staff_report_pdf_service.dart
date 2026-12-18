@@ -199,9 +199,9 @@ class StaffReportPdfService {
               children: [
                 _buildStatusPill('Good', '$goodCount', goodColor),
                 pw.SizedBox(width: 6),
-                _buildStatusPill('Ripe', '$ripeCount', ripeColor),
+                _buildStatusPill('Ripe (Good)', '$ripeCount', ripeColor),
                 pw.SizedBox(width: 6),
-                _buildStatusPill('Unripe', '$unripeCount', unripeColor),
+                _buildStatusPill('Unripe (Good)', '$unripeCount', unripeColor),
                 pw.SizedBox(width: 6),
                 _buildStatusPill('Rotten', '$rottenCount', rottenColor),
               ],
@@ -255,7 +255,7 @@ class StaffReportPdfService {
                     shortId,
                     _shortDateFormat.format(item.timestamp),
                     item.fruit.isEmpty ? 'Unknown' : item.fruit,
-                    item.statusLabel,
+                    item.displayStatusLabel,
                     '${confVal.toStringAsFixed(1)}%',
                     item.supplierName.isEmpty ? 'General' : item.supplierName,
                   ];

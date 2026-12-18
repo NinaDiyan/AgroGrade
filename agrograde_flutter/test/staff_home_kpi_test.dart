@@ -38,8 +38,8 @@ void main() {
       expect(find.text('total'), findsOneWidget);
 
       // Verify all 4 quality statuses
-      expect(find.text('5 Ripe'), findsOneWidget);
-      expect(find.text('2 Unripe'), findsOneWidget);
+      expect(find.text('5 Ripe (Good)'), findsOneWidget);
+      expect(find.text('2 Unripe (Good)'), findsOneWidget);
       expect(find.text('4 Good'), findsOneWidget);
       expect(find.text('1 Rotten'), findsOneWidget);
 
@@ -82,8 +82,8 @@ void main() {
 
       // Check updated values from the latest stream event
       expect(find.text('3'), findsOneWidget);
-      expect(find.text('1 Ripe'), findsOneWidget);
-      expect(find.text('1 Unripe'), findsOneWidget);
+      expect(find.text('1 Ripe (Good)'), findsOneWidget);
+      expect(find.text('1 Unripe (Good)'), findsOneWidget);
       expect(find.text('1 Good'), findsOneWidget);
       expect(find.text('0 Rotten'), findsOneWidget);
     });

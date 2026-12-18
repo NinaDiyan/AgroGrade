@@ -1490,23 +1490,24 @@ class _TableRow extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? (ok ? const Color(0xFF16382B) : const Color(0xFF381616))
-                  : (ok ? const Color(0xFFDBEAFE) : const Color(0xFFFEE2E2)),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              t.translateGrade(inspection.statusLabel),
-              style: AppTextStyles.labelSmall.copyWith(
-                color: isDark
-                    ? (ok ? AppColors.mint : const Color(0xFFF87171))
-                    : (ok ? const Color(0xFF1E40AF) : const Color(0xFF991B1B)),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          Builder(
+            builder: (context) {
+              final badgeColors = _inspectionStatusBadgeColors(inspection.status);
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: badgeColors.bg,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  t.translateGrade(inspection.statusLabel),
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: badgeColors.fg,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -1544,19 +1545,24 @@ class _TableRow extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? (ok ? const Color(0xFF16382B) : const Color(0xFF381616))
-                  : (ok ? const Color(0xFFDBEAFE) : const Color(0xFFFEE2E2)),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(t.translateGrade(inspection.statusLabel),
-                style: AppTextStyles.labelSmall.copyWith(
-                    color: isDark
-                        ? (ok ? AppColors.mint : const Color(0xFFF87171))
-                        : (ok ? const Color(0xFF1E40AF) : const Color(0xFF991B1B)))),
+          Builder(
+            builder: (context) {
+              final badgeColors = _inspectionStatusBadgeColors(inspection.status);
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: badgeColors.bg,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  t.translateGrade(inspection.statusLabel),
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: badgeColors.fg,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -1565,6 +1571,19 @@ class _TableRow extends ConsumerWidget {
 }
 
 // ── Helpers for dialogs and widgets ─────────────────────────────────────────
+
+({Color bg, Color fg}) _inspectionStatusBadgeColors(InspectionStatus status) {
+  switch (status) {
+    case InspectionStatus.rotten:
+      return (bg: const Color(0xFFB23A3A), fg: Colors.white);
+    case InspectionStatus.ripe:
+      return (bg: const Color(0xFFFACC15), fg: const Color(0xFF422006));
+    case InspectionStatus.unripe:
+      return (bg: const Color(0xFF15803D), fg: Colors.white);
+    case InspectionStatus.good:
+      return (bg: const Color(0xFF0284C7), fg: Colors.white);
+  }
+}
 
 void _showAuditDetailDialog(BuildContext context, InspectionModel inspection, AppTranslations t) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1617,7 +1636,7 @@ void _showAuditDetailDialog(BuildContext context, InspectionModel inspection, Ap
               _auditRow(t.pick('Fruit', 'Buah'), inspection.fruit, Icons.restaurant_menu_rounded, isDark: isDark),
               _auditRow(t.supplier, inspection.supplierName.isEmpty ? t.pick('Unknown Supplier', 'Pembekal Tidak Diketahui') : inspection.supplierName, Icons.local_shipping_outlined, isDark: isDark),
               _auditRow(t.pick('AI Confidence', 'Keyakinan AI'), '${(inspection.aiConfidence * 100).toStringAsFixed(1)}%', Icons.psychology_outlined, isDark: isDark),
-              _auditRow(t.status, ok ? t.pick('Good Quality', 'Kualiti Baik') : t.pick('Defective / Rejected', 'Rosak / Ditolak'), Icons.check_circle_outline_rounded,
+              _auditRow(t.status, t.translateGrade(inspection.statusLabel), Icons.check_circle_outline_rounded,
                   isDark: isDark,
                   valueColor: ok
                       ? (isDark ? AppColors.mint : const Color(0xFF059669))
@@ -1675,7 +1694,7 @@ void _showAllInspectionsDialog(BuildContext context, WidgetRef ref) {
                   separatorBuilder: (_, __) => Divider(height: 1, color: isDark ? Colors.white12 : AppColors.adminBorder),
                   itemBuilder: (context, index) {
                     final item = items[index];
-                    final ok = item.isGood;
+                    final badgeColors = _inspectionStatusBadgeColors(item.status);
                     return ListTile(
                       title: Text(item.fruit, style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : AppColors.adminText)),
                       subtitle: Text('${item.supplierName} · ${tLive.pick('by', 'oleh')} ${item.staffName}', style: TextStyle(color: isDark ? Colors.white70 : AppColors.adminTextMuted)),
@@ -1685,17 +1704,13 @@ void _showAllInspectionsDialog(BuildContext context, WidgetRef ref) {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: isDark
-                                  ? (ok ? const Color(0xFF16382B) : const Color(0xFF381616))
-                                  : (ok ? const Color(0xFFD1FAE5) : const Color(0xFFFEE2E2)),
+                              color: badgeColors.bg,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
                               tLive.translateGrade(item.statusLabel),
                               style: TextStyle(
-                                color: isDark
-                                    ? (ok ? AppColors.mint : const Color(0xFFF87171))
-                                    : (ok ? const Color(0xFF065F46) : const Color(0xFF991B1B)),
+                                color: badgeColors.fg,
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                               ),

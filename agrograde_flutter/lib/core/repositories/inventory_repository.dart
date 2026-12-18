@@ -773,9 +773,9 @@ class InventoryRepository {
     final qualityLabel = isGood
         ? 'Good'
         : isRipe
-            ? 'Ripe'
+            ? 'Ripe (Good)'
             : isUnripe
-                ? 'Unripe'
+                ? 'Unripe (Good)'
                 : 'Rotten';
 
     if (!_isFirebaseAvailable) {

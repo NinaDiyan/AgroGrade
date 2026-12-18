@@ -641,8 +641,8 @@ void main() {
       // ── 2. Check Bahagian 2 Default Content (6 Summary Cards & 13 Columns) ─
       expect(find.text('Total Inventory'), findsOneWidget);
       expect(find.text('Total Good'), findsOneWidget);
-      expect(find.text('Total Ripe'), findsOneWidget);
-      expect(find.text('Total Unripe'), findsOneWidget);
+      expect(find.text('Total Ripe (Good)'), findsOneWidget);
+      expect(find.text('Total Unripe (Good)'), findsOneWidget);
       expect(find.text('Total Rotten'), findsOneWidget);
       expect(find.text('Total Batches'), findsOneWidget);
 
@@ -650,8 +650,8 @@ void main() {
       expect(find.text('ITEM'), findsOneWidget);
       expect(find.text('TOTAL QTY (PCS)'), findsOneWidget);
       expect(find.text('GOOD'), findsOneWidget);
-      expect(find.text('RIPE'), findsOneWidget);
-      expect(find.text('UNRIPE'), findsOneWidget);
+      expect(find.text('RIPE (GOOD)'), findsOneWidget);
+      expect(find.text('UNRIPE (GOOD)'), findsOneWidget);
       expect(find.text('ROTTEN'), findsOneWidget);
       expect(find.text('DATE'), findsOneWidget);
       expect(find.text('BATCH ID'), findsOneWidget);

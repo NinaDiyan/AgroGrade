@@ -89,16 +89,23 @@ void main() {
       expect(ms.revenueAtRisk, 'Hasil Berisiko');
 
       expect(en.good, 'Good');
-      expect(ms.good, 'Baik');
+      expect(ms.good, 'Elok');
 
-      expect(en.ripe, 'Ripe');
-      expect(ms.ripe, 'Ranum');
+      expect(en.ripe, 'Ripe (Good)');
+      expect(ms.ripe, 'Matang (Elok)');
 
-      expect(en.unripe, 'Unripe');
-      expect(ms.unripe, 'Muda');
+      expect(en.unripe, 'Unripe (Good)');
+      expect(ms.unripe, 'Belum Matang (Elok)');
 
       expect(en.rotten, 'Rotten');
       expect(ms.rotten, 'Rosak');
+
+      expect(en.translateGrade('Matang'), 'Ripe (Good)');
+      expect(ms.translateGrade('Matang'), 'Matang (Elok)');
+      expect(en.translateGrade('Belum Matang'), 'Unripe (Good)');
+      expect(ms.translateGrade('Belum Matang'), 'Belum Matang (Elok)');
+      expect(en.translateGrade('Elok'), 'Good');
+      expect(ms.translateGrade('Elok'), 'Elok');
 
       // Settings
       expect(en.saveSettings, 'Save Settings');

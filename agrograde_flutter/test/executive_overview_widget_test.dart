@@ -107,8 +107,8 @@ void main() {
       expect(find.text('Quality Distribution'), findsOneWidget);
       expect(find.text('Total: 2 units'), findsOneWidget);
       expect(find.text('Good'), findsWidgets);
-      expect(find.text('Ripe'), findsWidgets);
-      expect(find.text('Unripe'), findsWidgets);
+      expect(find.text('Ripe (Good)'), findsWidgets);
+      expect(find.text('Unripe (Good)'), findsWidgets);
       expect(find.text('Rotten'), findsWidgets);
 
       // 8. Feature 2: Supplier Performance Chart

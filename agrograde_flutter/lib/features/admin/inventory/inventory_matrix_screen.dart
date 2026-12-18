@@ -332,8 +332,8 @@ class _InventoryMatrixScreenState extends ConsumerState<InventoryMatrixScreen>
                 'Bahagian 2: Stok Selesai Diperiksa',
               ),
               subtitle: t.pick(
-                'Quality-graded inventory database (Good, Ripe, Unripe, Rotten)',
-                'Database inventori bergred kualiti (Baik, Ranum, Muda, Rosak)',
+                'Quality-graded inventory database (Good, Ripe (Good), Unripe (Good), Rotten)',
+                'Database inventori bergred kualiti (Elok, Matang (Elok), Belum Matang (Elok), Rosak)',
               ),
               badgeCount: inspectedBatches,
               badgeColor: const Color(0xFF10B981),
@@ -1145,7 +1145,7 @@ class _InventoryMatrixScreenState extends ConsumerState<InventoryMatrixScreen>
               isDark: isDark,
             ),
             _buildStatCard(
-              title: t.pick('Total Good', 'Jumlah Baik'),
+              title: t.pick('Total Good', 'Jumlah Elok'),
               subtitle: t.pick('Good Quality', 'Kualiti Elok'),
               value: '${metrics.totalGood}',
               unit: 'PCS',
@@ -1155,8 +1155,8 @@ class _InventoryMatrixScreenState extends ConsumerState<InventoryMatrixScreen>
               isDark: isDark,
             ),
             _buildStatCard(
-              title: t.pick('Total Ripe', 'Jumlah Ranum'),
-              subtitle: t.pick('Ripe Quality', 'Kualiti Matang'),
+              title: t.pick('Total Ripe (Good)', 'Jumlah Matang (Elok)'),
+              subtitle: t.pick('Ripe (Good) Quality', 'Kualiti Matang (Elok)'),
               value: '${metrics.totalRipe}',
               unit: 'PCS',
               icon: Icons.wb_sunny_rounded,
@@ -1165,8 +1165,8 @@ class _InventoryMatrixScreenState extends ConsumerState<InventoryMatrixScreen>
               isDark: isDark,
             ),
             _buildStatCard(
-              title: t.pick('Total Unripe', 'Jumlah Muda'),
-              subtitle: t.pick('Not Yet Ripe', 'Belum Matang'),
+              title: t.pick('Total Unripe (Good)', 'Jumlah Belum Matang (Elok)'),
+              subtitle: t.pick('Unripe (Good)', 'Belum Matang (Elok)'),
               value: '${metrics.totalUnripe}',
               unit: 'PCS',
               icon: Icons.eco_rounded,

@@ -39,10 +39,14 @@ class InspectionModel {
       case 'ripe':
       case 'matang':
       case 'matang & elok':
+      case 'matang (elok)':
+      case 'ripe (good)':
         return InspectionStatus.ripe;
       case 'unripe':
       case 'belum matang':
       case 'belum_matang':
+      case 'belum matang (elok)':
+      case 'unripe (good)':
       case 'minor defect':
         return InspectionStatus.unripe;
       case 'rotten':
@@ -106,6 +110,15 @@ class InspectionModel {
       case InspectionStatus.good:   return 'Elok';
       case InspectionStatus.ripe:   return 'Matang';
       case InspectionStatus.unripe: return 'Belum Matang';
+      case InspectionStatus.rotten: return 'Rosak';
+    }
+  }
+
+  String get displayStatusLabel {
+    switch (status) {
+      case InspectionStatus.good:   return 'Elok';
+      case InspectionStatus.ripe:   return 'Matang (Elok)';
+      case InspectionStatus.unripe: return 'Belum Matang (Elok)';
       case InspectionStatus.rotten: return 'Rosak';
     }
   }

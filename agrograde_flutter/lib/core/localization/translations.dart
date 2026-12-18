@@ -53,13 +53,13 @@ class AppTranslations {
   String get goodVsDefectiveRate => isMalay ? 'Kadar Baik lwn. Cacat (%)' : 'Good vs. Defective rate (%)';
   String get fruitQualityBreakdown => isMalay ? 'Pecahan Kualiti Mengikut Jenis Buah' : 'Fruit Quality Breakdown by Type';
   String get fruitQualityBreakdownSubtitle => isMalay
-      ? 'Bilangan setiap jenis buah mengikut status kualiti (Baik, Ranum, Muda, Rosak)'
-      : 'Count of each fruit type by quality status (Good, Ripe, Unripe, Rotten)';
+      ? 'Bilangan setiap jenis buah mengikut status kualiti (Elok, Matang (Elok), Belum Matang (Elok), Rosak)'
+      : 'Count of each fruit type by quality status (Good, Ripe (Good), Unripe (Good), Rotten)';
   String get recentInspectionActivity => isMalay ? 'Aktiviti Pemeriksaan Terkini' : 'Recent Inspection Activity';
   String get viewAll => isMalay ? 'Lihat Semua →' : 'View All →';
-  String get good => isMalay ? 'Baik' : 'Good';
-  String get ripe => isMalay ? 'Ranum' : 'Ripe';
-  String get unripe => isMalay ? 'Muda' : 'Unripe';
+  String get good => isMalay ? 'Elok' : 'Good';
+  String get ripe => isMalay ? 'Matang (Elok)' : 'Ripe (Good)';
+  String get unripe => isMalay ? 'Belum Matang (Elok)' : 'Unripe (Good)';
   String get rotten => isMalay ? 'Rosak' : 'Rotten';
   String get units => isMalay ? 'unit' : 'units';
   String get total => isMalay ? 'Jumlah' : 'Total';
@@ -142,12 +142,24 @@ class AppTranslations {
   String translateGrade(String grade) {
     switch (grade.trim().toLowerCase()) {
       case 'good':
+      case 'elok':
+      case 'baik':
         return good;
       case 'ripe':
+      case 'matang':
+      case 'matang (elok)':
+      case 'ripe (good)':
+      case 'ranum':
         return ripe;
       case 'unripe':
+      case 'belum matang':
+      case 'belum_matang':
+      case 'belum matang (elok)':
+      case 'unripe (good)':
+      case 'muda':
         return unripe;
       case 'rotten':
+      case 'rosak':
         return rotten;
       default:
         return grade;

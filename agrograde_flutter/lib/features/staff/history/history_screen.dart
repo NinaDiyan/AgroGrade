@@ -481,7 +481,7 @@ class _HistoryTile extends ConsumerWidget {
             const SizedBox(height: 12),
             _detailRow(t.pick('Inspector', 'Pemeriksa'), inspection.staffName.isEmpty ? t.pick('Unknown Staff', 'Staf Tidak Diketahui') : inspection.staffName, isDark),
             _detailRow(t.pick('AI Confidence', 'Keyakinan AI'), '${(inspection.aiConfidence * 100).toStringAsFixed(1)}%', isDark),
-            _detailRow(t.status, ok ? t.pick('Good Quality', 'Kualiti Baik') : t.pick('Defective / Rejected', 'Rosak / Ditolak'), isDark),
+            _detailRow(t.status, t.translateGrade(inspection.statusLabel), isDark),
             _detailRow(t.pick('Timestamp', 'Masa Rekod'), DateFormat('MMMM d, yyyy · h:mm a').format(inspection.timestamp), isDark),
             const SizedBox(height: 24),
             ElevatedButton(

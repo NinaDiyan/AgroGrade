@@ -513,6 +513,7 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
 
   Future<void> _exportData(List<InspectionModel> items) async {
     debugPrint('[ExportReportDialog] Action: Export $_selectedFormat initiated for ${items.length} records.');
+    final t = ref.read(translationsProvider);
     
     final DateFormat formatter = DateFormat('yyyyMMdd_HHmmss');
     final String timestampStr = formatter.format(DateTime.now());
@@ -531,7 +532,7 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
           final id = item.id;
           final dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(item.timestamp);
           final fruit = item.fruit;
-          final status = item.statusLabel;
+          final status = t.translateGrade(item.statusLabel);
           final confidence = (item.aiConfidence * 100).toStringAsFixed(1);
           final supplier = item.supplierName.replaceAll('"', '""');
           final supplierId = item.supplierId;
@@ -548,14 +549,14 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
 
       case ExportFormat.xlsx:
         fileName = 'agrograde_report_$timestampStr.xlsx';
-        final bytes = _generateXlsxBytes(items);
+        final bytes = _generateXlsxBytes(items, t);
         exportedBytes = bytes;
         success = await FileSaver.saveBytes(bytes, fileName, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         break;
 
       case ExportFormat.pdf:
         fileName = 'agrograde_report_$timestampStr.pdf';
-        final bytes = await _generatePdfBytes(items);
+        final bytes = await _generatePdfBytes(items, t);
         exportedBytes = bytes;
         success = await FileSaver.saveBytes(bytes, fileName, 'application/pdf');
         break;
@@ -581,7 +582,6 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
     }
 
     if (!mounted) return;
-    final t = ref.read(translationsProvider);
 
     Navigator.pop(context); // Dismiss dialog
 
@@ -600,7 +600,7 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
     );
   }
 
-  List<int> _generateXlsxBytes(List<InspectionModel> items) {
+  List<int> _generateXlsxBytes(List<InspectionModel> items, AppTranslations t) {
     final xlsio.Workbook workbook = xlsio.Workbook();
     final xlsio.Worksheet sheet = workbook.worksheets[0];
     sheet.name = 'Inspections';
@@ -631,7 +631,7 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
       sheet.getRangeByIndex(row + 2, 1).setText(item.id);
       sheet.getRangeByIndex(row + 2, 2).setText(dateStr);
       sheet.getRangeByIndex(row + 2, 3).setText(item.fruit);
-      sheet.getRangeByIndex(row + 2, 4).setText(item.statusLabel);
+      sheet.getRangeByIndex(row + 2, 4).setText(t.translateGrade(item.statusLabel));
       sheet.getRangeByIndex(row + 2, 5).setNumber(confidence);
       sheet.getRangeByIndex(row + 2, 6).setText(item.supplierName);
       sheet.getRangeByIndex(row + 2, 7).setText(item.supplierId);
@@ -644,7 +644,7 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
     return bytes;
   }
 
-  Future<Uint8List> _generatePdfBytes(List<InspectionModel> items) async {
+  Future<Uint8List> _generatePdfBytes(List<InspectionModel> items, AppTranslations t) async {
     final pdf = pw.Document();
 
     pdf.addPage(
@@ -701,7 +701,7 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
                   item.id,
                   DateFormat('yyyy-MM-dd HH:mm').format(item.timestamp),
                   item.fruit,
-                  item.statusLabel,
+                  t.translateGrade(item.statusLabel),
                   '${(item.aiConfidence * 100).toStringAsFixed(1)}%',
                   item.supplierName,
                   item.staffName,
