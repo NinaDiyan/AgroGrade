@@ -92,14 +92,14 @@ class _ProjectDemoVideoDialogState
     extends ConsumerState<_ProjectDemoVideoDialog> {
   static const List<_DemoChapter> _chapters = [
     _DemoChapter(index: 0, title: 'Intro · Nur Ainina binti Mat Diyan (DI240084)', startAt: Duration.zero),
-    _DemoChapter(index: 1, title: '1. Project Overview & AI Model', startAt: Duration(milliseconds: 16500)),
-    _DemoChapter(index: 2, title: '2. Sign In, Role Access & Support', startAt: Duration(milliseconds: 38333)),
-    _DemoChapter(index: 3, title: '3. Staff Demo: Home & AI Camera', startAt: Duration(milliseconds: 58667)),
-    _DemoChapter(index: 4, title: '4. Staff Demo: History, Reports & Profile', startAt: Duration(milliseconds: 81833)),
-    _DemoChapter(index: 5, title: '5. Admin Demo: Executive Overview', startAt: Duration(milliseconds: 101500)),
-    _DemoChapter(index: 6, title: '6. Admin Demo: Inventory & Suppliers', startAt: Duration(milliseconds: 124167)),
-    _DemoChapter(index: 7, title: '7. Admin Demo: Quotations & Settings', startAt: Duration(milliseconds: 146917)),
-    _DemoChapter(index: 8, title: 'Closing · Thank You', startAt: Duration(milliseconds: 171667)),
+    _DemoChapter(index: 1, title: '1. Project Overview & AI Model', startAt: Duration(milliseconds: 18167)),
+    _DemoChapter(index: 2, title: '2. Sign In, Role Access & Support', startAt: Duration(milliseconds: 44917)),
+    _DemoChapter(index: 3, title: '3. Staff Demo: Home & AI Camera', startAt: Duration(milliseconds: 68833)),
+    _DemoChapter(index: 4, title: '4. Staff Demo: History, Reports & Profile', startAt: Duration(milliseconds: 94667)),
+    _DemoChapter(index: 5, title: '5. Admin Demo: Executive Overview', startAt: Duration(milliseconds: 117583)),
+    _DemoChapter(index: 6, title: '6. Admin Demo: Inventory & Suppliers', startAt: Duration(milliseconds: 142083)),
+    _DemoChapter(index: 7, title: '7. Admin Demo: Quotations & Settings', startAt: Duration(milliseconds: 168250)),
+    _DemoChapter(index: 8, title: 'Closing · Thank You', startAt: Duration(milliseconds: 197500)),
   ];
 
   static const List<double> _speedOptions = [1.0, 1.25, 1.5];
@@ -797,3 +797,4 @@ class _ProjectDemoVideoDialogState
     );
   }
 }
+
