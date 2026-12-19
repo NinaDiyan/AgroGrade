@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,7 +13,9 @@ import '../../../../shared/models/inspection_model.dart';
 import '../../../../core/providers/inspection_providers.dart';
 import '../../../../core/providers/supplier_providers.dart';
 import '../../../../core/providers/user_providers.dart';
+import '../../../../core/services/export_history_service.dart';
 import '../../../../core/services/file_saver/file_saver.dart';
+import '../../../auth/auth_provider.dart';
 
 class ExportReportDialog extends ConsumerStatefulWidget {
   const ExportReportDialog({super.key});
@@ -533,7 +534,10 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
           final dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(item.timestamp);
           final fruit = item.fruit;
           final status = t.translateGrade(item.statusLabel);
-          final confidence = (item.aiConfidence * 100).toStringAsFixed(1);
+          final confVal = item.aiConfidence > 1.0
+              ? item.aiConfidence
+              : item.aiConfidence * 100.0;
+          final confidence = confVal.toStringAsFixed(1);
           final supplier = item.supplierName.replaceAll('"', '""');
           final supplierId = item.supplierId;
           final staff = item.staffName.replaceAll('"', '""');
@@ -564,20 +568,17 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
 
     if (success && exportedBytes != null) {
       try {
-        final exportId = 'exp_${DateTime.now().millisecondsSinceEpoch}';
-        final base64Data = base64Encode(exportedBytes);
-        
-        await FirebaseFirestore.instance.collection('exports').doc(exportId).set({
-          'id': exportId,
-          'fileName': fileName,
-          'format': _selectedFormat.name,
-          'recordsCount': items.length,
-          'timestamp': FieldValue.serverTimestamp(),
-          'fileData': base64Data,
-        });
-        debugPrint('[ExportReportDialog] Saved export history to Firestore exports/$exportId');
+        final exporterName = ref.read(currentUserProvider)?.name ?? 'Admin';
+        await ExportHistoryService.recordExport(
+          fileName: fileName,
+          format: _selectedFormat.name,
+          recordsCount: items.length,
+          bytes: exportedBytes,
+          exportedBy: exporterName,
+          source: 'admin',
+        );
       } catch (e) {
-        debugPrint('[ExportReportDialog] Error saving export history to Firestore: $e');
+        debugPrint('[ExportReportDialog] Error saving export history: $e');
       }
     }
 
@@ -626,7 +627,9 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
     for (int row = 0; row < items.length; row++) {
       final item = items[row];
       final dateStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(item.timestamp);
-      final confidence = item.aiConfidence * 100;
+      final confidence = item.aiConfidence > 1.0
+          ? item.aiConfidence
+          : item.aiConfidence * 100.0;
 
       sheet.getRangeByIndex(row + 2, 1).setText(item.id);
       sheet.getRangeByIndex(row + 2, 2).setText(dateStr);
@@ -702,7 +705,7 @@ class _ExportReportDialogState extends ConsumerState<ExportReportDialog> {
                   DateFormat('yyyy-MM-dd HH:mm').format(item.timestamp),
                   item.fruit,
                   t.translateGrade(item.statusLabel),
-                  '${(item.aiConfidence * 100).toStringAsFixed(1)}%',
+                  '${(item.aiConfidence > 1.0 ? item.aiConfidence : item.aiConfidence * 100.0).toStringAsFixed(1)}%',
                   item.supplierName,
                   item.staffName,
                 ];

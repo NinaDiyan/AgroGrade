@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/localization/translations.dart';
+import '../../../core/services/export_history_service.dart';
 import '../../../core/services/file_saver/file_saver.dart';
 import '../../../shared/models/inspection_model.dart';
 import '../../../core/providers/inspection_providers.dart';
@@ -42,6 +43,20 @@ class _StaffAnalyticsScreenState extends ConsumerState<StaffAnalyticsScreen> {
           ? 'Laporan_AgroGrade_$timestamp.pdf'
           : 'AgroGrade_Report_$timestamp.pdf';
       final ok = await FileSaver.saveBytes(bytes, fileName, 'application/pdf');
+      if (ok) {
+        try {
+          await ExportHistoryService.recordExport(
+            fileName: fileName,
+            format: 'pdf',
+            recordsCount: items.length,
+            bytes: bytes,
+            exportedBy: staffName,
+            source: 'staff',
+          );
+        } catch (e) {
+          debugPrint('[StaffAnalyticsScreen] Error saving export history: $e');
+        }
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

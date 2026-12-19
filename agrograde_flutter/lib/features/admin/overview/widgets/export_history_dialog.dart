@@ -1,11 +1,11 @@
 import 'dart:convert';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/localization/translations.dart';
 import '../../../../core/providers/inspection_providers.dart';
+import '../../../../core/services/export_history_service.dart';
 import '../../../../core/services/file_saver/file_saver.dart';
 
 class ExportHistoryDialog extends ConsumerWidget {
@@ -39,12 +39,49 @@ class ExportHistoryDialog extends ConsumerWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              t.exportHistory,
-              style: AppTextStyles.titleLarge.copyWith(
-                color: isDark ? Colors.white : AppColors.adminText,
-                fontWeight: FontWeight.bold,
-              ),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    t.exportHistory,
+                    style: AppTextStyles.titleLarge.copyWith(
+                      color: isDark ? Colors.white : AppColors.adminText,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF143823) : const Color(0xFFDCFCE7),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF16A34A),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        t.pick('Live', 'Langsung'),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? AppColors.mint : const Color(0xFF15803D),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -113,21 +150,26 @@ class ExportHistoryDialog extends ConsumerWidget {
                     itemCount: historyList.length,
                     separatorBuilder: (context, index) => Divider(
                       height: 1,
-                      color: isDark ? AppColors.mint.withOpacity(0.12) : AppColors.adminBorder,
+                      color: isDark ? AppColors.mint.withValues(alpha: 0.12) : AppColors.adminBorder,
                     ),
                     itemBuilder: (context, index) {
                       final item = historyList[index];
                       final id = item['id'] as String? ?? '';
                       final fileName = item['fileName'] as String? ?? '';
                       final format = item['format'] as String? ?? 'csv';
-                      final recordsCount = item['recordsCount'] as int? ?? 0;
-                      final timestamp = item['timestamp'] as Timestamp?;
+                      final recordsCount = (item['recordsCount'] as num?)?.toInt() ?? 0;
+                      final exportedBy = (item['exportedBy'] as String? ?? '').trim();
+                      final source = (item['source'] as String? ?? '').trim().toLowerCase();
                       final fileData = item['fileData'] as String? ?? '';
-
-                      DateTime? dateTime;
-                      if (timestamp != null) {
-                        dateTime = timestamp.toDate();
-                      }
+                      final dateTime = ExportHistoryService.parseTimestamp(item);
+                      final sourceLabel = source == 'staff'
+                          ? t.pick('Staff', 'Staf')
+                          : (source == 'admin' ? 'Admin' : '');
+                      final metaParts = <String>[
+                        if (sourceLabel.isNotEmpty) sourceLabel,
+                        if (exportedBy.isNotEmpty) exportedBy,
+                      ];
+                      final metaSuffix = metaParts.isNotEmpty ? ' · ${metaParts.join(' · ')}' : '';
 
                       final dateStr = dateTime != null
                           ? DateFormat('MMM dd, yyyy HH:mm').format(dateTime)
@@ -193,7 +235,7 @@ class ExportHistoryDialog extends ConsumerWidget {
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          '$dateStr  •  $recordsCount ${t.pick('records', 'rekod')}',
+                                          '$dateStr  •  $recordsCount ${t.pick('records', 'rekod')}$metaSuffix',
                                           style: AppTextStyles.bodySmall.copyWith(
                                             color: isDark ? Colors.white70 : AppColors.adminTextMuted,
                                           ),
@@ -297,10 +339,13 @@ class ExportHistoryDialog extends ConsumerWidget {
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      Text(
-                                        '$recordsCount ${t.pick('records', 'rekod')}',
-                                        style: AppTextStyles.bodySmall.copyWith(
-                                          color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                                      Flexible(
+                                        child: Text(
+                                          '$recordsCount ${t.pick('records', 'rekod')}$metaSuffix',
+                                          style: AppTextStyles.bodySmall.copyWith(
+                                            color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
                                     ],
@@ -452,7 +497,7 @@ class ExportHistoryDialog extends ConsumerWidget {
             onPressed: () async {
               Navigator.pop(context); // Close confirm dialog
               try {
-                await FirebaseFirestore.instance.collection('exports').doc(id).delete();
+                await ExportHistoryService.deleteExport(id);
               } catch (e) {
                 if (context.mounted) {
                   _showErrorSnackBar(context, t.pick('Error deleting history entry: $e', 'Ralat memadam rekod sejarah: $e'));

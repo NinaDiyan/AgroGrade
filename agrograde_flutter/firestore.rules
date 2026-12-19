@@ -47,7 +47,8 @@ service cloud.firestore {
 
     // ── Exports History ───────────────────────────────────────
     match /exports/{exportId} {
-      allow read, write: if isAdmin();
+      allow read, update, delete: if isAdmin();
+      allow create: if isAuthenticated();
     }
 
     // ── Inventory (Bahagian 2: Selesai Diperiksa) ─────────────

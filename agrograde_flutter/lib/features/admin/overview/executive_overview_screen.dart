@@ -704,7 +704,7 @@ class _SupplierBar extends ConsumerWidget {
                 children: [
                   _ColorDot(color: AppColors.chartBlue, label: t.good),
                   const SizedBox(width: 8),
-                  _ColorDot(color: AppColors.chartOrange, label: t.defect),
+                  _ColorDot(color: AppColors.chartRed, label: t.defect),
                 ],
               ),
             ],
@@ -750,7 +750,7 @@ class _SupplierBar extends ConsumerWidget {
                                     top: Radius.circular(4))),
                             BarChartRodData(
                                 toY: e.value.defectRate,
-                                color: AppColors.chartOrange,
+                                color: AppColors.chartRed,
                                 width: 10,
                                 borderRadius: const BorderRadius.vertical(
                                     top: Radius.circular(4))),
