@@ -5,18 +5,125 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../../../shared/models/inspection_model.dart';
 
 class StaffReportPdfService {
-  static final _dateFormat = DateFormat('dd MMM yyyy, HH:mm');
   static final _shortDateFormat = DateFormat('dd/MM/yy HH:mm');
 
-  /// Generates a professional PDF report for Staff Inspection Analytics
+  static const List<String> _enMonths = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  static const List<String> _msMonths = [
+    'Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis',
+  ];
+
+  static String formatReportDate(DateTime dt, {required bool isMalay}) {
+    final months = isMalay ? _msMonths : _enMonths;
+    final day = dt.day.toString().padLeft(2, '0');
+    final month = months[dt.month - 1];
+    final hour = dt.hour.toString().padLeft(2, '0');
+    final minute = dt.minute.toString().padLeft(2, '0');
+    return '$day $month ${dt.year}, $hour:$minute';
+  }
+
+  static String localizeStatus(InspectionStatus status, {required bool isMalay}) {
+    switch (status) {
+      case InspectionStatus.good:
+        return isMalay ? 'Elok' : 'Good';
+      case InspectionStatus.ripe:
+        return isMalay ? 'Matang (Elok)' : 'Ripe (Good)';
+      case InspectionStatus.unripe:
+        return isMalay ? 'Belum Matang (Elok)' : 'Unripe (Good)';
+      case InspectionStatus.rotten:
+        return isMalay ? 'Rosak' : 'Rotten';
+    }
+  }
+
+  static String localizeFruit(String fruit, {required bool isMalay}) {
+    final trimmed = fruit.trim();
+    if (trimmed.isEmpty) {
+      return isMalay ? 'Tidak Diketahui' : 'Unknown';
+    }
+    switch (trimmed.toLowerCase()) {
+      case 'pisang':
+      case 'banana':
+        return isMalay ? 'Pisang' : 'Banana';
+      case 'oren':
+      case 'orange':
+        return isMalay ? 'Oren' : 'Orange';
+      case 'epal':
+      case 'apple':
+        return isMalay ? 'Epal' : 'Apple';
+      case 'betik':
+      case 'papaya':
+        return isMalay ? 'Betik' : 'Papaya';
+      case 'mangga':
+      case 'mango':
+        return isMalay ? 'Mangga' : 'Mango';
+      case 'tembikai':
+      case 'watermelon':
+        return isMalay ? 'Tembikai' : 'Watermelon';
+      case 'nanas':
+      case 'pineapple':
+        return isMalay ? 'Nanas' : 'Pineapple';
+      default:
+        return trimmed;
+    }
+  }
+
+  static ({
+    int total,
+    int totalGood,
+    int ripe,
+    int unripe,
+    int rotten,
+    double acceptanceRate,
+    double avgConfidence,
+  }) computeMetrics(List<InspectionModel> items) {
+    final total = items.length;
+    final legacyGood = items.where((i) => i.status == InspectionStatus.good).length;
+    final ripe = items.where((i) => i.status == InspectionStatus.ripe).length;
+    final unripe = items.where((i) => i.status == InspectionStatus.unripe).length;
+    final rotten = items.where((i) => i.status == InspectionStatus.rotten).length;
+    final totalGood = legacyGood + ripe + unripe;
+    final acceptanceRate = total > 0 ? (totalGood / total * 100) : 0.0;
+    final avgConfidence = total > 0
+        ? (items.fold<double>(
+              0.0,
+              (acc, i) => acc + (i.aiConfidence > 1.0 ? i.aiConfidence / 100.0 : i.aiConfidence),
+            ) /
+            total *
+            100)
+        : 0.0;
+
+    return (
+      total: total,
+      totalGood: totalGood,
+      ripe: ripe,
+      unripe: unripe,
+      rotten: rotten,
+      acceptanceRate: acceptanceRate,
+      avgConfidence: avgConfidence,
+    );
+  }
+
+  /// Generates a professional bilingual PDF report for Staff Inspection Analytics
   static Future<Uint8List> generateReportPdf({
     required List<InspectionModel> items,
     required String staffName,
     required String staffEmail,
+    bool isMalay = false,
   }) async {
+    String pick(String en, String ms) => isMalay ? ms : en;
+
     final pdf = pw.Document(
-      title: 'AgroGrade Quality Inspection Report',
-      author: staffName.isEmpty ? 'AgroGrade Staff' : staffName,
+      title: pick(
+        'AgroGrade Quality Inspection Report',
+        'Laporan Pemeriksaan Kualiti AgroGrade',
+      ),
+      author: staffName.isEmpty
+          ? pick('AgroGrade Staff', 'Staf AgroGrade')
+          : staffName,
     );
 
     // Color palette
@@ -26,21 +133,20 @@ class StaffReportPdfService {
     final darkText = PdfColor.fromHex('#1E293B');
     final mutedText = PdfColor.fromHex('#64748B');
     final borderColor = PdfColor.fromHex('#E2E8F0');
-    final goodColor = PdfColor.fromHex('#15803D');
+    final totalGoodColor = PdfColor.fromHex('#0284C7');
+    final goodRateColor = PdfColor.fromHex('#15803D');
     final ripeColor = PdfColor.fromHex('#10B981');
     final unripeColor = PdfColor.fromHex('#D97706');
     final rottenColor = PdfColor.fromHex('#DC2626');
 
-    final total = items.length;
-    final goodCount = items.where((i) => i.status == InspectionStatus.good).length;
-    final ripeCount = items.where((i) => i.status == InspectionStatus.ripe).length;
-    final unripeCount = items.where((i) => i.status == InspectionStatus.unripe).length;
-    final rottenCount = items.where((i) => i.status == InspectionStatus.rotten).length;
-    final acceptedCount = goodCount + ripeCount;
-    final acceptanceRate = total > 0 ? (acceptedCount / total * 100) : 0.0;
-    final avgConfidence = total > 0
-        ? (items.fold<double>(0.0, (acc, i) => acc + (i.aiConfidence > 1.0 ? i.aiConfidence / 100.0 : i.aiConfidence)) / total * 100)
-        : 0.0;
+    final m = computeMetrics(items);
+    final total = m.total;
+    final totalGoodCount = m.totalGood;
+    final ripeCount = m.ripe;
+    final unripeCount = m.unripe;
+    final rottenCount = m.rotten;
+    final acceptanceRate = m.acceptanceRate;
+    final avgConfidence = m.avgConfidence;
 
     pdf.addPage(
       pw.MultiPage(
@@ -80,7 +186,10 @@ class StaffReportPdfService {
                         crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
                           pw.Text(
-                            'AgroGrade Produce Quality Inspection',
+                            pick(
+                              'AgroGrade Produce Quality Inspection',
+                              'Pemeriksaan Kualiti Hasil AgroGrade',
+                            ),
                             style: pw.TextStyle(
                               fontSize: 14,
                               fontWeight: pw.FontWeight.bold,
@@ -88,7 +197,10 @@ class StaffReportPdfService {
                             ),
                           ),
                           pw.Text(
-                            'Automated AI Grading & Inspection Analytics',
+                            pick(
+                              'MobileNet-Based Fruit Quality Inspection & Inventory Analytics',
+                              'Pemeriksaan Kualiti Buah & Analitik Inventori Berasaskan MobileNet',
+                            ),
                             style: pw.TextStyle(fontSize: 8.5, color: mutedText),
                           ),
                         ],
@@ -99,7 +211,7 @@ class StaffReportPdfService {
                     crossAxisAlignment: pw.CrossAxisAlignment.end,
                     children: [
                       pw.Text(
-                        'STAFF AUDIT REPORT',
+                        pick('STAFF AUDIT REPORT', 'LAPORAN AUDIT STAF'),
                         style: pw.TextStyle(
                           fontSize: 10,
                           fontWeight: pw.FontWeight.bold,
@@ -107,7 +219,7 @@ class StaffReportPdfService {
                         ),
                       ),
                       pw.Text(
-                        _dateFormat.format(DateTime.now()),
+                        formatReportDate(DateTime.now(), isMalay: isMalay),
                         style: pw.TextStyle(fontSize: 8.5, color: mutedText),
                       ),
                     ],
@@ -129,11 +241,17 @@ class StaffReportPdfService {
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
                   pw.Text(
-                    'AgroGrade Intelligence System · Confidential Quality Record',
+                    pick(
+                      'AgroGrade Intelligence System - Confidential Quality Record',
+                      'Sistem Pintar AgroGrade - Rekod Kualiti Sulit',
+                    ),
                     style: pw.TextStyle(fontSize: 7.5, color: mutedText),
                   ),
                   pw.Text(
-                    'Page ${context.pageNumber} of ${context.pagesCount}',
+                    pick(
+                      'Page ${context.pageNumber} of ${context.pagesCount}',
+                      'Halaman ${context.pageNumber} daripada ${context.pagesCount}',
+                    ),
                     style: pw.TextStyle(fontSize: 7.5, color: mutedText),
                   ),
                 ],
@@ -157,15 +275,17 @@ class StaffReportPdfService {
                   pw.Row(
                     children: [
                       pw.Text(
-                        'Inspector: ',
+                        pick('Inspector: ', 'Pemeriksa: '),
                         style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: primary),
                       ),
                       pw.Text(
-                        staffName.isEmpty ? 'Staff Inspector' : staffName,
+                        staffName.isEmpty
+                            ? pick('Staff Inspector', 'Pemeriksa Staf')
+                            : staffName,
                         style: pw.TextStyle(fontSize: 9, color: darkText),
                       ),
                       if (staffEmail.isNotEmpty) ...[
-                        pw.Text('  ·  ', style: pw.TextStyle(fontSize: 9, color: mutedText)),
+                        pw.Text('  |  ', style: pw.TextStyle(fontSize: 9, color: mutedText)),
                         pw.Text(
                           staffEmail,
                           style: pw.TextStyle(fontSize: 8.5, color: mutedText),
@@ -174,7 +294,10 @@ class StaffReportPdfService {
                     ],
                   ),
                   pw.Text(
-                    'Total Inspections Logged: $total',
+                    pick(
+                      'Total Inspections Logged: $total',
+                      'Jumlah Pemeriksaan Direkod: $total',
+                    ),
                     style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: primary),
                   ),
                 ],
@@ -185,11 +308,19 @@ class StaffReportPdfService {
             // KPI Summary Boxes
             pw.Row(
               children: [
-                _buildPdfKpi('Total Scanned', '$total', primary),
+                _buildPdfKpi(pick('Total Scanned', 'Jumlah Diimbas'), '$total', primary),
                 pw.SizedBox(width: 8),
-                _buildPdfKpi('Acceptance Rate', '${acceptanceRate.toStringAsFixed(1)}%', goodColor),
+                _buildPdfKpi(
+                  pick('Acceptance Rate', 'Kadar Penerimaan'),
+                  '${acceptanceRate.toStringAsFixed(1)}%',
+                  goodRateColor,
+                ),
                 pw.SizedBox(width: 8),
-                _buildPdfKpi('Avg AI Confidence', '${avgConfidence.toStringAsFixed(1)}%', secondary),
+                _buildPdfKpi(
+                  pick('Avg AI Confidence', 'Purata Keyakinan AI'),
+                  '${avgConfidence.toStringAsFixed(1)}%',
+                  secondary,
+                ),
               ],
             ),
             pw.SizedBox(height: 10),
@@ -197,20 +328,20 @@ class StaffReportPdfService {
             // Status Breakdown Row
             pw.Row(
               children: [
-                _buildStatusPill('Good', '$goodCount', goodColor),
+                _buildStatusPill(pick('Total Good', 'Jumlah Elok'), '$totalGoodCount', totalGoodColor),
                 pw.SizedBox(width: 6),
-                _buildStatusPill('Ripe (Good)', '$ripeCount', ripeColor),
+                _buildStatusPill(pick('Ripe (Good)', 'Matang (Elok)'), '$ripeCount', ripeColor),
                 pw.SizedBox(width: 6),
-                _buildStatusPill('Unripe (Good)', '$unripeCount', unripeColor),
+                _buildStatusPill(pick('Unripe (Good)', 'Belum Matang (Elok)'), '$unripeCount', unripeColor),
                 pw.SizedBox(width: 6),
-                _buildStatusPill('Rotten', '$rottenCount', rottenColor),
+                _buildStatusPill(pick('Rotten', 'Rosak'), '$rottenCount', rottenColor),
               ],
             ),
             pw.SizedBox(height: 18),
 
             // Section Header
             pw.Text(
-              'Inspection Log Records',
+              pick('Inspection Log Records', 'Rekod Log Pemeriksaan'),
               style: pw.TextStyle(
                 fontSize: 11,
                 fontWeight: pw.FontWeight.bold,
@@ -229,35 +360,38 @@ class StaffReportPdfService {
                   borderRadius: pw.BorderRadius.circular(6),
                 ),
                 child: pw.Text(
-                  'No inspection records found for this period.',
+                  pick(
+                    'No inspection records found for this period.',
+                    'Tiada rekod pemeriksaan ditemui untuk tempoh ini.',
+                  ),
                   style: pw.TextStyle(fontSize: 9, color: mutedText),
                 ),
               )
             else
               pw.TableHelper.fromTextArray(
-                headers: [
-                  '#',
-                  'ID',
-                  'Date / Time',
-                  'Produce / Fruit',
-                  'Status',
-                  'AI Conf.',
-                  'Supplier',
-                ],
+                headers: isMalay
+                    ? ['#', 'ID', 'Tarikh / Masa', 'Hasil / Buah', 'Status', 'Keyakinan AI', 'Pembekal']
+                    : ['#', 'ID', 'Date / Time', 'Produce / Fruit', 'Status', 'AI Conf.', 'Supplier'],
                 data: items.asMap().entries.map((entry) {
                   final idx = entry.key + 1;
                   final item = entry.value;
-                  final shortId = item.id.length > 8 ? item.id.substring(0, 8).toUpperCase() : item.id.toUpperCase();
-                  final confVal = item.aiConfidence > 1.0 ? item.aiConfidence : item.aiConfidence * 100.0;
+                  final shortId = item.id.length > 8
+                      ? item.id.substring(0, 8).toUpperCase()
+                      : item.id.toUpperCase();
+                  final confVal = item.aiConfidence > 1.0
+                      ? item.aiConfidence
+                      : item.aiConfidence * 100.0;
 
                   return [
                     '$idx',
                     shortId,
                     _shortDateFormat.format(item.timestamp),
-                    item.fruit.isEmpty ? 'Unknown' : item.fruit,
-                    item.displayStatusLabel,
+                    localizeFruit(item.fruit, isMalay: isMalay),
+                    localizeStatus(item.status, isMalay: isMalay),
                     '${confVal.toStringAsFixed(1)}%',
-                    item.supplierName.isEmpty ? 'General' : item.supplierName,
+                    item.supplierName.isEmpty
+                        ? pick('General', 'Umum')
+                        : item.supplierName,
                   ];
                 }).toList(),
                 headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 8, color: PdfColors.white),
@@ -286,10 +420,16 @@ class StaffReportPdfService {
                 pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
-                    pw.Text('Report Notes:', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: darkText)),
+                    pw.Text(
+                      pick('Report Notes:', 'Nota Laporan:'),
+                      style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: darkText),
+                    ),
                     pw.SizedBox(height: 2),
                     pw.Text(
-                      'This document serves as an official AI-verified quality assessment record.\nGenerated via AgroGrade Mobile & Web Suite.',
+                      pick(
+                        'This document serves as an official AI-verified quality assessment record.\nGenerated via AgroGrade Mobile & Web Suite.',
+                        'Dokumen ini merupakan rekod rasmi penilaian kualiti yang disahkan oleh AI.\nDijana melalui Aplikasi AgroGrade Mudah Alih & Web.',
+                      ),
                       style: pw.TextStyle(fontSize: 7.5, color: mutedText),
                     ),
                   ],
@@ -304,11 +444,13 @@ class StaffReportPdfService {
                     ),
                     pw.SizedBox(height: 4),
                     pw.Text(
-                      staffName.isEmpty ? 'Inspector Signature' : staffName,
+                      staffName.isEmpty
+                          ? pick('Inspector Signature', 'Tandatangan Pemeriksa')
+                          : staffName,
                       style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: darkText),
                     ),
                     pw.Text(
-                      'Quality Assurance Inspector',
+                      pick('Quality Assurance Inspector', 'Pemeriksa Jaminan Kualiti'),
                       style: pw.TextStyle(fontSize: 7.5, color: mutedText),
                     ),
                   ],
@@ -362,17 +504,26 @@ class StaffReportPdfService {
         child: pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
-            pw.Row(
-              children: [
-                pw.Container(
-                  width: 6,
-                  height: 6,
-                  decoration: pw.BoxDecoration(color: color, shape: pw.BoxShape.circle),
-                ),
-                pw.SizedBox(width: 4),
-                pw.Text(label, style: const pw.TextStyle(fontSize: 7.5)),
-              ],
+            pw.Expanded(
+              child: pw.Row(
+                children: [
+                  pw.Container(
+                    width: 6,
+                    height: 6,
+                    decoration: pw.BoxDecoration(color: color, shape: pw.BoxShape.circle),
+                  ),
+                  pw.SizedBox(width: 4),
+                  pw.Expanded(
+                    child: pw.Text(
+                      label,
+                      style: const pw.TextStyle(fontSize: 7.2),
+                      maxLines: 1,
+                    ),
+                  ),
+                ],
+              ),
             ),
+            pw.SizedBox(width: 4),
             pw.Text(
               count,
               style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: color),

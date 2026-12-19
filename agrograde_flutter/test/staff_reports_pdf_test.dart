@@ -65,6 +65,113 @@ void main() {
       expect(pdfBytes[0], 0x25); // %
     });
 
+    test('StaffReportPdfService computes Total Good and Acceptance Rate from ripe + unripe', () {
+      final now = DateTime(2026, 12, 19, 18, 13);
+      final items = <InspectionModel>[
+        for (int i = 0; i < 7; i++)
+          InspectionModel(
+            id: 'R$i',
+            staffId: 's1',
+            staffName: 'abu',
+            supplierId: 'sup1',
+            supplierName: 'Farm',
+            fruit: 'Pisang',
+            grade: FruitGrade.a,
+            status: InspectionStatus.ripe,
+            aiConfidence: 0.916,
+            timestamp: now,
+          ),
+        for (int i = 0; i < 3; i++)
+          InspectionModel(
+            id: 'U$i',
+            staffId: 's1',
+            staffName: 'abu',
+            supplierId: 'sup1',
+            supplierName: 'OrchardPro Farms',
+            fruit: 'Oren',
+            grade: FruitGrade.b,
+            status: InspectionStatus.unripe,
+            aiConfidence: 0.883,
+            timestamp: now,
+          ),
+        for (int i = 0; i < 2; i++)
+          InspectionModel(
+            id: 'X$i',
+            staffId: 's1',
+            staffName: 'abu',
+            supplierId: 'sup1',
+            supplierName: 'OrchardPro Farms',
+            fruit: 'Pisang',
+            grade: FruitGrade.defective,
+            status: InspectionStatus.rotten,
+            aiConfidence: 0.901,
+            timestamp: now,
+          ),
+      ];
+
+      final m = StaffReportPdfService.computeMetrics(items);
+      expect(m.total, 12);
+      expect(m.totalGood, 10);
+      expect(m.ripe, 7);
+      expect(m.unripe, 3);
+      expect(m.rotten, 2);
+      expect(m.acceptanceRate, closeTo(83.333, 0.01));
+    });
+
+    test('StaffReportPdfService localizes status, fruit, and dates for EN and BM reports', () async {
+      expect(StaffReportPdfService.localizeStatus(InspectionStatus.good, isMalay: false), 'Good');
+      expect(StaffReportPdfService.localizeStatus(InspectionStatus.ripe, isMalay: false), 'Ripe (Good)');
+      expect(StaffReportPdfService.localizeStatus(InspectionStatus.unripe, isMalay: false), 'Unripe (Good)');
+      expect(StaffReportPdfService.localizeStatus(InspectionStatus.rotten, isMalay: false), 'Rotten');
+
+      expect(StaffReportPdfService.localizeStatus(InspectionStatus.good, isMalay: true), 'Elok');
+      expect(StaffReportPdfService.localizeStatus(InspectionStatus.ripe, isMalay: true), 'Matang (Elok)');
+      expect(StaffReportPdfService.localizeStatus(InspectionStatus.unripe, isMalay: true), 'Belum Matang (Elok)');
+      expect(StaffReportPdfService.localizeStatus(InspectionStatus.rotten, isMalay: true), 'Rosak');
+
+      expect(StaffReportPdfService.localizeFruit('Pisang', isMalay: false), 'Banana');
+      expect(StaffReportPdfService.localizeFruit('Oren', isMalay: false), 'Orange');
+      expect(StaffReportPdfService.localizeFruit('Banana', isMalay: true), 'Pisang');
+      expect(StaffReportPdfService.localizeFruit('Orange', isMalay: true), 'Oren');
+      expect(StaffReportPdfService.localizeFruit('', isMalay: false), 'Unknown');
+      expect(StaffReportPdfService.localizeFruit('', isMalay: true), 'Tidak Diketahui');
+
+      final sampleDate = DateTime(2026, 12, 19, 18, 13);
+      expect(StaffReportPdfService.formatReportDate(sampleDate, isMalay: false), '19 Dec 2026, 18:13');
+      expect(StaffReportPdfService.formatReportDate(sampleDate, isMalay: true), '19 Dis 2026, 18:13');
+
+      final sampleItems = [
+        InspectionModel(
+          id: 'ENBM1',
+          staffId: 's1',
+          staffName: 'abu',
+          supplierId: 'sup1',
+          supplierName: 'OrchardPro Farms',
+          fruit: 'Pisang',
+          grade: FruitGrade.a,
+          status: InspectionStatus.ripe,
+          aiConfidence: 0.92,
+          timestamp: sampleDate,
+        ),
+      ];
+
+      final enBytes = await StaffReportPdfService.generateReportPdf(
+        items: sampleItems,
+        staffName: 'abu',
+        staffEmail: 'abu@agrograde.com',
+        isMalay: false,
+      );
+      final bmBytes = await StaffReportPdfService.generateReportPdf(
+        items: sampleItems,
+        staffName: 'abu',
+        staffEmail: 'abu@agrograde.com',
+        isMalay: true,
+      );
+
+      expect(enBytes.sublist(0, 4), [0x25, 0x50, 0x44, 0x46]);
+      expect(bmBytes.sublist(0, 4), [0x25, 0x50, 0x44, 0x46]);
+    });
+
     testWidgets('StaffAnalyticsScreen renders Save as PDF and Print Report action buttons', (tester) async {
       final dummyItems = [
         InspectionModel(

@@ -35,9 +35,12 @@ class _StaffAnalyticsScreenState extends ConsumerState<StaffAnalyticsScreen> {
         items: items,
         staffName: staffName,
         staffEmail: staffEmail,
+        isMalay: t.isMalay,
       );
       final timestamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      final fileName = 'AgroGrade_Report_$timestamp.pdf';
+      final fileName = t.isMalay
+          ? 'Laporan_AgroGrade_$timestamp.pdf'
+          : 'AgroGrade_Report_$timestamp.pdf';
       final ok = await FileSaver.saveBytes(bytes, fileName, 'application/pdf');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -78,6 +81,7 @@ class _StaffAnalyticsScreenState extends ConsumerState<StaffAnalyticsScreen> {
         items: items,
         staffName: staffName,
         staffEmail: staffEmail,
+        isMalay: t.isMalay,
       );
       final ok = await FileSaver.previewPdf(bytes);
       if (mounted) {
