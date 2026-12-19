@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,6 +105,106 @@ void main() {
       // Verify AppBar top-right icons are present
       expect(find.byIcon(Icons.print_rounded), findsOneWidget); // In AppBar
       expect(find.byIcon(Icons.picture_as_pdf_rounded), findsOneWidget); // In AppBar
+    });
+
+    testWidgets('Quality Distribution shows Total Good from ripe + unripe without inflating top Total KPI', (tester) async {
+      final baseDay = DateTime(2026, 12, 14); // Monday
+      final dummyItems = <InspectionModel>[
+        for (int i = 0; i < 7; i++)
+          InspectionModel(
+            id: 'RIPE-$i',
+            staffId: 'STAFF-1',
+            staffName: 'Ahmad',
+            supplierId: 'SUP-1',
+            supplierName: 'Sun Orchard',
+            fruit: 'Banana',
+            grade: FruitGrade.a,
+            status: InspectionStatus.ripe,
+            aiConfidence: 0.95,
+            timestamp: baseDay.add(Duration(days: i % 5)),
+          ),
+        for (int i = 0; i < 3; i++)
+          InspectionModel(
+            id: 'UNRIPE-$i',
+            staffId: 'STAFF-1',
+            staffName: 'Ahmad',
+            supplierId: 'SUP-1',
+            supplierName: 'Sun Orchard',
+            fruit: 'Orange',
+            grade: FruitGrade.b,
+            status: InspectionStatus.unripe,
+            aiConfidence: 0.90,
+            timestamp: baseDay.add(Duration(days: i % 5)),
+          ),
+        for (int i = 0; i < 2; i++)
+          InspectionModel(
+            id: 'ROTTEN-$i',
+            staffId: 'STAFF-1',
+            staffName: 'Ahmad',
+            supplierId: 'SUP-1',
+            supplierName: 'Sun Orchard',
+            fruit: 'Banana',
+            grade: FruitGrade.defective,
+            status: InspectionStatus.rotten,
+            aiConfidence: 0.92,
+            timestamp: baseDay.add(Duration(days: i + 5)),
+          ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            staffInspectionsProvider.overrideWith(
+              (ref) => Stream.value(dummyItems),
+            ),
+          ],
+          child: const MaterialApp(
+            home: StaffAnalyticsScreen(),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Double-ring donut renders 2 concentric PieChart widgets
+      expect(find.byType(PieChart), findsNWidgets(2));
+
+      // Top KPI row stays exact (Total=12, Good=10, Good Rate=83.3%)
+      expect(find.text('12'), findsOneWidget);
+      expect(find.text('83.3%'), findsOneWidget);
+
+      // Both top KPI Good card and Quality Distribution Total Good show 10
+      expect(find.text('Total Good'), findsOneWidget);
+      expect(find.text('10'), findsNWidgets(2));
+
+      expect(
+        find.descendant(
+          of: find.ancestor(of: find.text('Total Good'), matching: find.byType(Row)).first,
+          matching: find.text('10'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.ancestor(of: find.text('Ripe (Good)'), matching: find.byType(Row)).first,
+          matching: find.text('7'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.ancestor(of: find.text('Unripe (Good)'), matching: find.byType(Row)).first,
+          matching: find.text('3'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.ancestor(of: find.text('Rotten'), matching: find.byType(Row)).first,
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('StaffHomeScreen action tiles render with high contrast text in Dark Mode', (tester) async {

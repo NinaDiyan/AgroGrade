@@ -220,7 +220,10 @@ class _SummaryBanner extends ConsumerWidget {
                             children: [
                               _statusItem(const Color(0xFF4ADE80), '${counts['ripe'] ?? 0} ${t.ripe}'),
                               _statusItem(const Color(0xFFFBBF24), '${counts['unripe'] ?? 0} ${t.unripe}'),
-                              _statusItem(const Color(0xFF38BDF8), '${counts['good'] ?? 0} ${t.good}'),
+                              _statusItem(
+                                const Color(0xFF38BDF8),
+                                '${(counts['good'] ?? 0) + (counts['ripe'] ?? 0) + (counts['unripe'] ?? 0)} ${t.pick('Total Good', 'Jumlah Elok')}',
+                              ),
                               _statusItem(const Color(0xFFF87171), '${counts['rotten'] ?? 0} ${t.rotten}'),
                             ],
                           ),
@@ -525,6 +528,7 @@ class _InspectionTile extends ConsumerWidget {
     final ok = inspection.isGood;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final t = ref.watch(translationsProvider);
+    final badgeColors = _statusBadgeColors(inspection.status);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -572,18 +576,34 @@ class _InspectionTile extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: ok ? AppColors.forest : const Color(0xFFB23A3A),
+              color: badgeColors.bg,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
               t.translateGrade(inspection.statusLabel).toUpperCase(),
-              style: AppTextStyles.labelSmall.copyWith(color: Colors.white),
+              style: AppTextStyles.labelSmall.copyWith(
+                color: badgeColors.fg,
+                fontWeight: FontWeight.w700,
+              ),
               maxLines: 1,
             ),
           ),
         ],
       ),
     );
+  }
+
+  ({Color bg, Color fg}) _statusBadgeColors(InspectionStatus status) {
+    switch (status) {
+      case InspectionStatus.rotten:
+        return (bg: const Color(0xFFB23A3A), fg: Colors.white); // Red (Rosak)
+      case InspectionStatus.ripe:
+        return (bg: const Color(0xFFFACC15), fg: const Color(0xFF422006)); // Yellow (Matang)
+      case InspectionStatus.unripe:
+        return (bg: const Color(0xFF15803D), fg: Colors.white); // Green (Belum Matang)
+      case InspectionStatus.good:
+        return (bg: const Color(0xFF0284C7), fg: Colors.white); // Blue (Elok)
+    }
   }
 }
 

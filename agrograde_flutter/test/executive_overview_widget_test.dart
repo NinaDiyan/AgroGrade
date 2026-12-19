@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -151,6 +152,127 @@ void main() {
       expect(find.text('No Data'), findsOneWidget); // Quality Donut empty placeholder
       expect(find.text('No supplier performance records found'), findsOneWidget);
       expect(find.text('No inspection records available yet.'), findsOneWidget);
+    });
+
+    testWidgets('Quality Distribution shows Total Good from ripe + unripe without inflating Total Inspections', (tester) async {
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final now = DateTime.now();
+      final mockInspections = <InspectionModel>[
+        for (int i = 0; i < 7; i++)
+          InspectionModel(
+            id: 'ripe_$i',
+            staffId: 'staff_1',
+            staffName: 'Ali Inspector',
+            supplierId: 'sup_1',
+            supplierName: 'OrchardPro Farms',
+            fruit: 'Pisang',
+            grade: FruitGrade.a,
+            status: InspectionStatus.ripe,
+            aiConfidence: 0.95,
+            timestamp: now,
+          ),
+        for (int i = 0; i < 3; i++)
+          InspectionModel(
+            id: 'unripe_$i',
+            staffId: 'staff_1',
+            staffName: 'Ali Inspector',
+            supplierId: 'sup_1',
+            supplierName: 'OrchardPro Farms',
+            fruit: 'Oren',
+            grade: FruitGrade.b,
+            status: InspectionStatus.unripe,
+            aiConfidence: 0.90,
+            timestamp: now,
+          ),
+        for (int i = 0; i < 2; i++)
+          InspectionModel(
+            id: 'rotten_$i',
+            staffId: 'staff_1',
+            staffName: 'Ali Inspector',
+            supplierId: 'sup_1',
+            supplierName: 'OrchardPro Farms',
+            fruit: 'Pisang',
+            grade: FruitGrade.defective,
+            status: InspectionStatus.rotten,
+            aiConfidence: 0.92,
+            timestamp: now,
+          ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            allInspectionsProvider.overrideWith((ref) => Stream.value(mockInspections)),
+            suppliersProvider.overrideWith((ref) => Stream.value(<SupplierModel>[])),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: ExecutiveOverviewScreen(),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      final donutColumn = find
+          .ancestor(of: find.text('Quality Distribution'), matching: find.byType(Column))
+          .first;
+
+      // Double-ring donut renders 2 concentric PieChart widgets
+      expect(find.byType(PieChart), findsNWidgets(2));
+
+      expect(find.text('Total: 12 units'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: donutColumn,
+          matching: find.text('Total Good'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.descendant(of: donutColumn, matching: find.text('Total Good')),
+            matching: find.byType(Row),
+          ).first,
+          matching: find.text('10 (83.3%)'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.descendant(of: donutColumn, matching: find.text('Ripe (Good)')),
+            matching: find.byType(Row),
+          ).first,
+          matching: find.text('7 (58.3%)'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.descendant(of: donutColumn, matching: find.text('Unripe (Good)')),
+            matching: find.byType(Row),
+          ).first,
+          matching: find.text('3 (25.0%)'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.descendant(of: donutColumn, matching: find.text('Rotten')),
+            matching: find.byType(Row),
+          ).first,
+          matching: find.text('2 (16.7%)'),
+        ),
+        findsOneWidget,
+      );
     });
   });
 }

@@ -466,13 +466,14 @@ class _QualityDonut extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final t = ref.watch(translationsProvider);
-    final good = metrics.goodCount;
+    final legacyGood = metrics.goodCount;
     final ripe = metrics.ripeCount;
     final unripe = metrics.unripeCount;
     final rotten = metrics.rottenCount;
     final total = metrics.totalInspections;
+    final totalGood = legacyGood + ripe + unripe;
 
-    final goodPct = total > 0 ? (good / total * 100).toStringAsFixed(1) : '0.0';
+    final totalGoodPct = total > 0 ? (totalGood / total * 100).toStringAsFixed(1) : '0.0';
     final ripePct = total > 0 ? (ripe / total * 100).toStringAsFixed(1) : '0.0';
     final unripePct = total > 0 ? (unripe / total * 100).toStringAsFixed(1) : '0.0';
     final rottenPct = total > 0 ? (rotten / total * 100).toStringAsFixed(1) : '0.0';
@@ -491,9 +492,20 @@ class _QualityDonut extends ConsumerWidget {
               style: AppTextStyles.titleLarge.copyWith(color: isDark ? Colors.white : AppColors.adminText)),
           Text('${t.total}: $total ${t.units}',
               style: AppTextStyles.bodySmall.copyWith(color: isDark ? Colors.white60 : AppColors.adminTextMuted)),
+          const SizedBox(height: 2),
+          Text(
+            t.pick(
+              'Inner: Total Good vs Rotten · Outer: Breakdown',
+              'Dalam: Jumlah Elok vs Rosak · Luar: Pecahan',
+            ),
+            style: AppTextStyles.bodySmall.copyWith(
+              color: isDark ? Colors.white54 : AppColors.adminTextMuted,
+              fontSize: 11,
+            ),
+          ),
           const SizedBox(height: 16),
           SizedBox(
-            height: 160,
+            height: 176,
             child: total == 0
                 ? Center(
                     child: Container(
@@ -511,35 +523,67 @@ class _QualityDonut extends ConsumerWidget {
                       ),
                     ),
                   )
-                : PieChart(PieChartData(
-                    sections: [
-                      PieChartSectionData(
-                          value: good.toDouble(),
-                          color: AppColors.chartBlue,
-                          title: '',
-                          radius: 55),
-                      PieChartSectionData(
-                          value: ripe.toDouble(),
-                          color: AppColors.chartGreen,
-                          title: '',
-                          radius: 55),
-                      PieChartSectionData(
-                          value: unripe.toDouble(),
-                          color: AppColors.chartOrange,
-                          title: '',
-                          radius: 55),
-                      PieChartSectionData(
-                          value: rotten.toDouble(),
-                          color: AppColors.chartRed,
-                          title: '',
-                          radius: 55),
-                    ].where((s) => s.value > 0).toList(),
-                    centerSpaceRadius: 40,
-                    sectionsSpace: 2,
-                  )),
+                : Center(
+                    child: SizedBox(
+                      width: 176,
+                      height: 176,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          PieChart(PieChartData(
+                            startDegreeOffset: -90,
+                            sections: [
+                              PieChartSectionData(
+                                  value: legacyGood.toDouble(),
+                                  color: AppColors.chartBlue,
+                                  title: '',
+                                  radius: 30),
+                              PieChartSectionData(
+                                  value: ripe.toDouble(),
+                                  color: AppColors.chartGreen,
+                                  title: '',
+                                  radius: 30),
+                              PieChartSectionData(
+                                  value: unripe.toDouble(),
+                                  color: AppColors.chartOrange,
+                                  title: '',
+                                  radius: 30),
+                              PieChartSectionData(
+                                  value: rotten.toDouble(),
+                                  color: AppColors.chartRed,
+                                  title: '',
+                                  radius: 30),
+                            ].where((s) => s.value > 0).toList(),
+                            centerSpaceRadius: 53,
+                            sectionsSpace: 2,
+                          )),
+                          IgnorePointer(
+                            child: PieChart(PieChartData(
+                              startDegreeOffset: -90,
+                              sections: [
+                                PieChartSectionData(
+                                    value: totalGood.toDouble(),
+                                    color: AppColors.chartBlue,
+                                    title: '',
+                                    radius: 18),
+                                PieChartSectionData(
+                                    value: rotten.toDouble(),
+                                    color: AppColors.chartRed.withValues(alpha: 0.85),
+                                    title: '',
+                                    radius: 18),
+                              ].where((s) => s.value > 0).toList(),
+                              centerSpaceRadius: 30,
+                              sectionsSpace: 2,
+                            )),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
           ),
           const SizedBox(height: 16),
-          _Legend(t.good, AppColors.chartBlue, good, '$goodPct%'),
+          _Legend(t.pick('Total Good', 'Jumlah Elok'), AppColors.chartBlue, totalGood, '$totalGoodPct%', isSummary: true),
+          Divider(height: 12, color: isDark ? Colors.white12 : AppColors.beigeBorder),
           _Legend(t.ripe, AppColors.chartGreen, ripe, '$ripePct%'),
           _Legend(t.unripe, AppColors.chartOrange, unripe, '$unripePct%'),
           _Legend(t.rotten, AppColors.chartRed, rotten, '$rottenPct%'),
@@ -554,13 +598,14 @@ class _Legend extends StatelessWidget {
   final Color color;
   final int count;
   final String percentage;
-  const _Legend(this.label, this.color, this.count, this.percentage);
+  final bool isSummary;
+  const _Legend(this.label, this.color, this.count, this.percentage, {this.isSummary = false});
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-        padding: const EdgeInsets.only(bottom: 6),
+        padding: EdgeInsets.only(bottom: isSummary ? 4 : 6),
         child: Row(
           children: [
             Container(
@@ -571,11 +616,16 @@ class _Legend extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
                 child: Text(label,
-                    style: AppTextStyles.bodySmall
-                        .copyWith(color: isDark ? Colors.white70 : AppColors.adminTextMuted))),
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: isSummary
+                          ? (isDark ? Colors.white : AppColors.adminText)
+                          : (isDark ? Colors.white70 : AppColors.adminTextMuted),
+                      fontWeight: isSummary ? FontWeight.w700 : null,
+                    ))),
             Text('$count ($percentage)',
                 style: AppTextStyles.bodySmall.copyWith(
-                    color: isDark ? Colors.white : AppColors.adminText, fontWeight: FontWeight.w600)),
+                    color: isDark ? Colors.white : AppColors.adminText,
+                    fontWeight: isSummary ? FontWeight.w700 : FontWeight.w600)),
           ],
         ),
       );

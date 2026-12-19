@@ -280,17 +280,24 @@ class _QualityPieCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final t = ref.watch(translationsProvider);
-    final good = items.where((i) => i.status == InspectionStatus.good).length;
+    final legacyGood = items.where((i) => i.status == InspectionStatus.good).length;
     final ripe = items.where((i) => i.status == InspectionStatus.ripe).length;
     final unripe = items.where((i) => i.status == InspectionStatus.unripe).length;
     final rotten = items.where((i) => i.status == InspectionStatus.rotten).length;
+    final totalGood = legacyGood + ripe + unripe;
+    final total = items.length;
 
-    final sections = [
-      PieChartSectionData(value: good.toDouble(), color: AppColors.chartBlue, title: '', radius: 40),
-      PieChartSectionData(value: ripe.toDouble(), color: AppColors.chartGreen, title: '', radius: 40),
-      PieChartSectionData(value: unripe.toDouble(), color: AppColors.chartOrange, title: '', radius: 40),
-      PieChartSectionData(value: rotten.toDouble(), color: AppColors.chartRed, title: '', radius: 40),
-    ];
+    final outerSections = [
+      PieChartSectionData(value: legacyGood.toDouble(), color: AppColors.chartBlue, title: '', radius: 26),
+      PieChartSectionData(value: ripe.toDouble(), color: AppColors.chartGreen, title: '', radius: 26),
+      PieChartSectionData(value: unripe.toDouble(), color: AppColors.chartOrange, title: '', radius: 26),
+      PieChartSectionData(value: rotten.toDouble(), color: AppColors.chartRed, title: '', radius: 26),
+    ].where((s) => s.value > 0).toList();
+
+    final innerSections = [
+      PieChartSectionData(value: totalGood.toDouble(), color: AppColors.chartBlue, title: '', radius: 16),
+      PieChartSectionData(value: rotten.toDouble(), color: AppColors.chartRed.withValues(alpha: 0.85), title: '', radius: 16),
+    ].where((s) => s.value > 0).toList();
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -307,26 +314,76 @@ class _QualityPieCard extends ConsumerWidget {
               color: isDark ? Colors.white : AppColors.adminText,
             ),
           ),
+          const SizedBox(height: 2),
+          Text(
+            t.pick(
+              'Inner: Total Good vs Rotten · Outer: Breakdown',
+              'Dalam: Jumlah Elok vs Rosak · Luar: Pecahan',
+            ),
+            style: AppTextStyles.bodySmall.copyWith(
+              color: isDark ? Colors.white54 : AppColors.adminTextMuted,
+              fontSize: 11,
+            ),
+          ),
           const SizedBox(height: 16),
           Row(
             children: [
               SizedBox(
-                height: 130,
-                width: 130,
-                child: PieChart(
-                  PieChartData(
-                    sections: sections.where((s) => s.value > 0).toList(),
-                    centerSpaceRadius: 30,
-                    sectionsSpace: 2,
-                  ),
-                ),
+                height: 150,
+                width: 150,
+                child: total == 0
+                    ? Center(
+                        child: Container(
+                          width: 110,
+                          height: 110,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isDark ? const Color(0xFF1E382B) : const Color(0xFFE5E7EB),
+                              width: 14,
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              t.noData,
+                              style: AppTextStyles.labelSmall.copyWith(
+                                color: isDark ? Colors.white38 : AppColors.adminTextFaint,
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    : Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          PieChart(
+                            PieChartData(
+                              startDegreeOffset: -90,
+                              sections: outerSections,
+                              centerSpaceRadius: 44,
+                              sectionsSpace: 2,
+                            ),
+                          ),
+                          IgnorePointer(
+                            child: PieChart(
+                              PieChartData(
+                                startDegreeOffset: -90,
+                                sections: innerSections,
+                                centerSpaceRadius: 24,
+                                sectionsSpace: 2,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
               ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _Legend(t.good, AppColors.chartBlue, good, isDark),
+                    _Legend(t.pick('Total Good', 'Jumlah Elok'), AppColors.chartBlue, totalGood, isDark, isSummary: true),
+                    Divider(height: 12, color: isDark ? Colors.white12 : AppColors.beigeBorder),
                     _Legend(t.ripe, AppColors.chartGreen, ripe, isDark),
                     _Legend(t.unripe, AppColors.chartOrange, unripe, isDark),
                     _Legend(t.rotten, AppColors.chartRed, rotten, isDark),
@@ -346,11 +403,12 @@ class _Legend extends StatelessWidget {
   final Color color;
   final int count;
   final bool isDark;
-  const _Legend(this.label, this.color, this.count, this.isDark);
+  final bool isSummary;
+  const _Legend(this.label, this.color, this.count, this.isDark, {this.isSummary = false});
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: EdgeInsets.only(bottom: isSummary ? 4 : 8),
         child: Row(
           children: [
             Container(width: 10, height: 10, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
@@ -359,7 +417,10 @@ class _Legend extends StatelessWidget {
               child: Text(
                 label,
                 style: AppTextStyles.bodySmall.copyWith(
-                  color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                  color: isSummary
+                      ? (isDark ? Colors.white : AppColors.adminText)
+                      : (isDark ? Colors.white70 : AppColors.adminTextMuted),
+                  fontWeight: isSummary ? FontWeight.w700 : null,
                 ),
               ),
             ),
@@ -367,7 +428,7 @@ class _Legend extends StatelessWidget {
               '$count',
               style: AppTextStyles.bodySmall.copyWith(
                 color: isDark ? Colors.white : AppColors.adminText,
-                fontWeight: FontWeight.w600,
+                fontWeight: isSummary ? FontWeight.w700 : FontWeight.w600,
               ),
             ),
           ],
