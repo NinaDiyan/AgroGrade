@@ -182,6 +182,161 @@
       };
     })();
   </script>
+
+  <!-- Direct WebRTC rear-camera torch bridge (works around camera_web boolean torch capability bug) -->
+  <script>
+    (function() {
+      const _activeStreams = [];
+
+      function _pruneStreams() {
+        for (let i = _activeStreams.length - 1; i >= 0; i--) {
+          const s = _activeStreams[i];
+          if (!s || typeof s.getVideoTracks !== 'function') {
+            _activeStreams.splice(i, 1);
+            continue;
+          }
+          const alive = s.getVideoTracks().some(t => t && t.readyState === 'live');
+          if (!alive) {
+            _activeStreams.splice(i, 1);
+          }
+        }
+      }
+
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+        const _origGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        navigator.mediaDevices.getUserMedia = async function() {
+          const stream = await _origGetUserMedia.apply(this, arguments);
+          try {
+            if (stream && typeof stream.getVideoTracks === 'function' && stream.getVideoTracks().length > 0) {
+              _pruneStreams();
+              _activeStreams.push(stream);
+            }
+          } catch (_) {}
+          return stream;
+        };
+      }
+
+      function _collectVideoElements(root, out) {
+        if (!root || !root.querySelectorAll) return;
+        const videos = root.querySelectorAll('video');
+        for (let i = 0; i < videos.length; i++) {
+          out.push(videos[i]);
+        }
+        const all = root.querySelectorAll('*');
+        for (let i = 0; i < all.length; i++) {
+          if (all[i].shadowRoot) {
+            _collectVideoElements(all[i].shadowRoot, out);
+          }
+        }
+      }
+
+      function _findLiveVideoTracks() {
+        _pruneStreams();
+        const tracks = [];
+        const seen = new Set();
+
+        const addTrack = (t) => {
+          if (t && t.readyState === 'live' && !seen.has(t.id)) {
+            seen.add(t.id);
+            tracks.push(t);
+          }
+        };
+
+        for (let i = _activeStreams.length - 1; i >= 0; i--) {
+          const vTracks = _activeStreams[i].getVideoTracks();
+          for (let j = 0; j < vTracks.length; j++) {
+            addTrack(vTracks[j]);
+          }
+        }
+
+        const videos = [];
+        _collectVideoElements(document, videos);
+        for (let i = videos.length - 1; i >= 0; i--) {
+          const src = videos[i].srcObject;
+          if (src && typeof src.getVideoTracks === 'function') {
+            const vTracks = src.getVideoTracks();
+            for (let j = 0; j < vTracks.length; j++) {
+              addTrack(vTracks[j]);
+            }
+          }
+        }
+
+        return tracks;
+      }
+
+      function _supportsTorch(track) {
+        if (!track || typeof track.getCapabilities !== 'function') return false;
+        try {
+          const caps = track.getCapabilities();
+          if (!caps || caps.torch === undefined || caps.torch === null) return false;
+          if (caps.torch === true) return true;
+          if (Array.isArray(caps.torch)) return caps.torch.includes(true);
+          return Boolean(caps.torch);
+        } catch (err) {
+          console.warn('[AgroGrade Torch] getCapabilities error:', err);
+          return false;
+        }
+      }
+
+      function _pickBestTrack() {
+        const tracks = _findLiveVideoTracks();
+        if (tracks.length === 0) return null;
+
+        const isRear = (t) => {
+          try {
+            const settings = typeof t.getSettings === 'function' ? t.getSettings() : null;
+            return settings && settings.facingMode === 'environment';
+          } catch (_) {
+            return false;
+          }
+        };
+
+        const rearWithTorch = tracks.find(t => isRear(t) && _supportsTorch(t));
+        if (rearWithTorch) return rearWithTorch;
+
+        const anyWithTorch = tracks.find(t => _supportsTorch(t));
+        if (anyWithTorch) return anyWithTorch;
+
+        const rear = tracks.find(t => isRear(t));
+        if (rear) return rear;
+
+        return tracks[0];
+      }
+
+      window.agrogradeCheckCameraTorch = function() {
+        try {
+          const track = _pickBestTrack();
+          const supported = track ? _supportsTorch(track) : false;
+          return JSON.stringify({ supported: supported });
+        } catch (err) {
+          console.warn('[AgroGrade Torch] check error:', err);
+          return JSON.stringify({ supported: false });
+        }
+      };
+
+      window.agrogradeSetCameraTorch = async function(enabled) {
+        try {
+          const track = _pickBestTrack();
+          if (!track || !_supportsTorch(track)) {
+            return JSON.stringify({ supported: false, applied: false });
+          }
+
+          const flag = Boolean(enabled);
+          try {
+            await track.applyConstraints({ advanced: [{ torch: flag }] });
+            return JSON.stringify({ supported: true, applied: true });
+          } catch (advErr) {
+            console.warn('[AgroGrade Torch] advanced constraint failed, trying flat:', advErr);
+            await track.applyConstraints({ torch: flag });
+            return JSON.stringify({ supported: true, applied: true });
+          }
+        } catch (err) {
+          console.warn('[AgroGrade Torch] setTorch error:', err);
+          return JSON.stringify({ supported: false, applied: false });
+        }
+      };
+    })();
+  </script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

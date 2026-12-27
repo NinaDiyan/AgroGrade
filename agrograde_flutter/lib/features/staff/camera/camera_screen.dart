@@ -22,6 +22,7 @@ import '../../../core/providers/inventory_providers.dart';
 import '../../../core/providers/supplier_providers.dart';
 import '../../../core/repositories/inspection_repository.dart';
 import '../../auth/auth_provider.dart';
+import 'web_camera_flash.dart';
 
 class _SupplierOption {
   final String id;
@@ -108,12 +109,20 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
     try {
       await controller.initialize();
       _flashMode = FlashMode.off;
-      try {
-        await controller.setFlashMode(FlashMode.off);
-        _hardwareFlashSupported = true;
-      } catch (flashError) {
-        _hardwareFlashSupported = false;
-        debugPrint('[CameraScreen] Flash not supported by device: $flashError');
+      if (kIsWeb) {
+        _hardwareFlashSupported = await WebCameraFlash.isSupported();
+        await WebCameraFlash.setTorch(false);
+        debugPrint(
+          '[CameraScreen] Web torch supported: $_hardwareFlashSupported',
+        );
+      } else {
+        try {
+          await controller.setFlashMode(FlashMode.off);
+          _hardwareFlashSupported = true;
+        } catch (flashError) {
+          _hardwareFlashSupported = false;
+          debugPrint('[CameraScreen] Flash not supported by device: $flashError');
+        }
       }
       double minZ = 1.0;
       double maxZ = 1.0;
@@ -168,15 +177,30 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
         nextMode = FlashMode.torch;
         break;
       case FlashMode.torch:
-        nextMode = FlashMode.auto;
+        nextMode = FlashMode.always;
         break;
-      case FlashMode.auto:
+      case FlashMode.always:
       default:
         nextMode = FlashMode.off;
         break;
     }
 
-    if (_cameraController != null && _cameraController!.value.isInitialized) {
+    if (kIsWeb) {
+      switch (nextMode) {
+        case FlashMode.torch:
+          _hardwareFlashSupported = await WebCameraFlash.setTorch(true);
+          break;
+        case FlashMode.always:
+          await WebCameraFlash.setTorch(false);
+          _hardwareFlashSupported = await WebCameraFlash.isSupported();
+          break;
+        case FlashMode.off:
+        default:
+          await WebCameraFlash.setTorch(false);
+          break;
+      }
+    } else if (_cameraController != null &&
+        _cameraController!.value.isInitialized) {
       try {
         await _cameraController!.setFlashMode(nextMode);
         _hardwareFlashSupported = true;
@@ -195,12 +219,17 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
         label = _hardwareFlashSupported
             ? t.pick('Flash: On (Torch)', 'Lampu Kilat: Hidup')
             : t.pick(
-                'Screen Flash: On (no hardware LED detected)',
-                'Lampu Kilat Skrin: Hidup (tiada LED perkakasan)',
+                'Screen Flash: On (hardware LED unsupported by this browser)',
+                'Lampu Kilat Skrin: Hidup (LED perkakasan tidak disokong pelayar ini)',
               );
         break;
-      case FlashMode.auto:
-        label = t.pick('Flash: Auto', 'Lampu Kilat: Auto');
+      case FlashMode.always:
+        label = _hardwareFlashSupported
+            ? t.pick('Flash: On Snap', 'Lampu Kilat: Semasa Tangkap')
+            : t.pick(
+                'Screen Flash: On Snap (hardware LED unsupported by this browser)',
+                'Lampu Kilat Skrin: Semasa Tangkap (LED perkakasan tidak disokong pelayar ini)',
+              );
         break;
       case FlashMode.off:
       default:
@@ -216,7 +245,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
         backgroundColor: nextMode == FlashMode.off
             ? const Color(0xFF374151)
             : AppColors.forest,
-        duration: const Duration(milliseconds: 1400),
+        duration: const Duration(milliseconds: 1600),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.all(16),
@@ -228,7 +257,9 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
   void dispose() {
     _scanAnim.dispose();
     final controller = _cameraController;
-    if (controller != null &&
+    if (kIsWeb) {
+      WebCameraFlash.setTorch(false);
+    } else if (controller != null &&
         _flashMode != FlashMode.off &&
         controller.value.isInitialized) {
       controller.setFlashMode(FlashMode.off).catchError((_) {});
@@ -266,9 +297,22 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
       if (source == ImageSource.camera &&
           _cameraController != null &&
           _cameraController!.value.isInitialized) {
-        if (_flashMode != FlashMode.off && !_hardwareFlashSupported) {
+        if (kIsWeb && _flashMode == FlashMode.always && _hardwareFlashSupported) {
+          await WebCameraFlash.setTorch(true);
+          await Future.delayed(const Duration(milliseconds: 350));
+          try {
+            xFile = await _cameraController!.takePicture();
+          } finally {
+            await WebCameraFlash.setTorch(false);
+          }
+        } else if (kIsWeb &&
+            _flashMode == FlashMode.torch &&
+            _hardwareFlashSupported) {
+          await WebCameraFlash.setTorch(true);
+          xFile = await _cameraController!.takePicture();
+        } else if (_flashMode != FlashMode.off && !_hardwareFlashSupported) {
           setState(() => _isScreenFlashActive = true);
-          await Future.delayed(const Duration(milliseconds: 120));
+          await Future.delayed(const Duration(milliseconds: 150));
           try {
             xFile = await _cameraController!.takePicture();
           } finally {
@@ -593,7 +637,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
                         key: const ValueKey('camera_flash_button'),
                         icon: _flashMode == FlashMode.torch
                             ? Icons.flash_on_rounded
-                            : (_flashMode == FlashMode.auto
+                            : (_flashMode == FlashMode.always
                                 ? Icons.flash_auto_rounded
                                 : Icons.flash_off_rounded),
                         isActive: _flashMode != FlashMode.off,
