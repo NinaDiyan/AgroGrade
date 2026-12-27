@@ -57,8 +57,16 @@ class AiService {
       if (decoded == null) {
         return FruitColorAnalyzer.analyzeImageBytes(bytes);
       }
-      final resized = img.copyResize(
+      final minDim = math.min(decoded.width, decoded.height);
+      final cropped = img.copyCrop(
         decoded,
+        x: ((decoded.width - minDim) / 2).floor(),
+        y: ((decoded.height - minDim) / 2).floor(),
+        width: minDim,
+        height: minDim,
+      );
+      final resized = img.copyResize(
+        cropped,
         width: _inputSize,
         height: _inputSize,
       );
@@ -70,15 +78,25 @@ class AiService {
 
       _interpreter!.run(input, output);
 
-      final rawLogits = (output[0] as List).cast<double>();
-      final probs = _softmax(rawLogits);
-      final maxIdx = probs.indexWhere(
-        (v) => v == probs.reduce((a, b) => a > b ? a : b),
-      );
-      final label = _labels[maxIdx];
-      final confidence = probs[maxIdx];
+      final rawOutput = (output[0] as List).cast<double>();
+      final sum = rawOutput.fold<double>(0.0, (a, b) => a + b);
+      final looksLikeProbs =
+          (sum - 1.0).abs() <= 0.05 && rawOutput.every((v) => v >= -0.01 && v <= 1.01);
+      final probs = looksLikeProbs ? rawOutput : _softmax(rawOutput);
+      final maxProb = probs.reduce((a, b) => a > b ? a : b);
 
-      return _parseLabel(label, confidence);
+      // Reject low-confidence detections or images lacking fruit peel characteristics
+      if (maxProb < 0.55) {
+        return const FruitClassification(
+          label: 'unknown',
+          confidence: 0.25,
+          fruitType: 'Bukan Buah',
+          ripeness: 'tidak_diketahui',
+          condition: 'tidak_diketahui',
+        );
+      }
+
+      return FruitColorAnalyzer.refineTflitePrediction(probs, cropped);
     } catch (e) {
       debugPrint(
         '[AiService] Native inference error: $e. Falling back to visual color analysis.',
@@ -95,48 +113,6 @@ class AiService {
     final sumExp = expVals.reduce((a, b) => a + b);
     if (sumExp == 0) return List.filled(logits.length, 1.0 / logits.length);
     return expVals.map((e) => e / sumExp).toList();
-  }
-
-  /// Parse label format: "buah_status" → fruitType, ripeness, condition
-  static FruitClassification _parseLabel(String label, double confidence) {
-    final parts = label.split('_');
-    final fruitType = parts[0]; // "banana" atau "oren"
-    final status = parts
-        .sublist(1)
-        .join('_'); // "good", "ripe", "rotten", "unripe"
-
-    String ripeness;
-    String condition;
-
-    switch (status) {
-      case 'good':
-        ripeness = 'elok';
-        condition = 'elok';
-        break;
-      case 'ripe':
-        ripeness = 'matang';
-        condition = 'elok';
-        break;
-      case 'unripe':
-        ripeness = 'belum_matang';
-        condition = 'elok';
-        break;
-      case 'rotten':
-        ripeness = 'rosak';
-        condition = 'rosak';
-        break;
-      default:
-        ripeness = 'tidak_diketahui';
-        condition = 'tidak_diketahui';
-    }
-
-    return FruitClassification(
-      label: label,
-      confidence: confidence,
-      fruitType: fruitType.toLowerCase() == 'oren' ? 'Oren' : 'Pisang',
-      ripeness: ripeness,
-      condition: condition,
-    );
   }
 
   static List<List<List<List<double>>>> _imageToInput(img.Image image) {

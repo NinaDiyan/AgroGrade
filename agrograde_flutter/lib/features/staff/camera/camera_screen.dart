@@ -1408,6 +1408,8 @@ class _ResultSheet extends ConsumerWidget {
         return t.unripe;
       case 'Rosak':
         return t.rotten;
+      case 'Objek Bukan Buah':
+        return t.pick('Invalid Object', 'Objek Bukan Buah');
       default:
         return status;
     }
@@ -1422,6 +1424,7 @@ class _ResultSheet extends ConsumerWidget {
       case 'Belum Matang':
         return const Color(0xFFFEF3C7);
       case 'Rosak':
+      case 'Objek Bukan Buah':
         return const Color(0xFFFEE2E2);
       default:
         return const Color(0xFFF1F5F9);
@@ -1437,6 +1440,7 @@ class _ResultSheet extends ConsumerWidget {
       case 'Belum Matang':
         return const Color(0xFFD97706);
       case 'Rosak':
+      case 'Objek Bukan Buah':
         return const Color(0xFFDC2626);
       default:
         return AppColors.slate;
@@ -1566,8 +1570,14 @@ class _ResultSheet extends ConsumerWidget {
                       Row(
                         children: [
                           Text(
-                            result.fruitType[0].toUpperCase() + result.fruitType.substring(1),
-                            style: AppTextStyles.titleLarge.copyWith(color: AppColors.slate),
+                            !result.isFruit
+                                ? t.pick('Not a Fruit', 'Bukan Buah')
+                                : result.fruitType[0].toUpperCase() + result.fruitType.substring(1),
+                            style: AppTextStyles.titleLarge.copyWith(
+                              color: !result.isFruit
+                                  ? const Color(0xFFDC2626)
+                                  : AppColors.slate,
+                            ),
                           ),
                         ],
                       ),
@@ -1621,44 +1631,87 @@ class _ResultSheet extends ConsumerWidget {
                   )),
                 ],
               ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: isSaving ? null : onClose,
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.beigeBorder),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      child: Text(t.pick('Retake', 'Ambil Semula'), style: const TextStyle(color: AppColors.slate)),
+              const SizedBox(height: 16),
+              if (!result.isFruit) ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEE2E2),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFFCA5A5)),
+                  ),
+                  child: Text(
+                    t.pick(
+                      'No banana or orange detected. Please scan a real banana or orange.',
+                      'Tiada pisang atau oren dikesan. Sila imbas buah pisang atau oren sebenar.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: const Color(0xFF991B1B),
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: isSaving ? null : onSave,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.forest,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: isSaving ? null : onClose,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFDC2626),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(
+                      t.pick('Retake', 'Ambil Semula'),
+                      style: AppTextStyles.titleMedium.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
                       ),
-                      child: isSaving
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                              ),
-                            )
-                          : Text(t.save, style: AppTextStyles.titleMedium.copyWith(color: Colors.white, fontWeight: FontWeight.bold)),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ] else
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: isSaving ? null : onClose,
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppColors.beigeBorder),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        child: Text(t.pick('Retake', 'Ambil Semula'), style: const TextStyle(color: AppColors.slate)),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: isSaving ? null : onSave,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.forest,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        child: isSaving
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                ),
+                              )
+                            : Text(t.save, style: AppTextStyles.titleMedium.copyWith(color: Colors.white, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),

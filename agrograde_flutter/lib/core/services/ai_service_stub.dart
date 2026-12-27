@@ -38,16 +38,19 @@ class AiService {
           final jsonStr = jsResult.toDart;
           final data = jsonDecode(jsonStr) as Map<String, dynamic>;
 
-          final label = data['label'] as String;
-          final confidence = (data['confidence'] as num).toDouble();
+          final label = (data['label'] as String? ?? 'unknown').trim();
+          final confidence = (data['confidence'] as num?)?.toDouble() ?? 0.0;
+          final isFruitFlag = data['isFruit'] != false;
 
-          debugPrint('[AiService Web] Real TFLite Web prediction: $label ($confidence)');
+          debugPrint(
+            '[AiService Web] Hybrid LiteRT prediction: $label ($confidence, isFruit=$isFruitFlag)',
+          );
 
-          // If AI confidence is low (< 0.52), it is likely not a recognized fruit
-          if (confidence < 0.52) {
-            return const FruitClassification(
+          // Reject non-fruit objects or low-confidence detections
+          if (!isFruitFlag || label == 'unknown' || confidence < 0.50) {
+            return FruitClassification(
               label: 'unknown',
-              confidence: 0.35,
+              confidence: confidence.clamp(0.0, 0.45),
               fruitType: 'Bukan Buah',
               ripeness: 'tidak_diketahui',
               condition: 'tidak_diketahui',

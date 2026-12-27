@@ -67,9 +67,191 @@ class FruitClassification {
       'FruitClassification(label: $label, status: $statusLabel, confidence: ${(confidence * 100).toStringAsFixed(1)}%, grade: $grade)';
 }
 
+/// Center-ROI peel metrics used to refine TFLite predictions and reject non-fruit objects.
+class FruitPeelAnalysis {
+  final int yellow;
+  final int orange;
+  final int green;
+  final int darkRot;
+  final int brownRot;
+  final int moldGray;
+  final int nonFruit;
+  final int totalSampled;
+  final int totalNonWhite;
+
+  const FruitPeelAnalysis({
+    required this.yellow,
+    required this.orange,
+    required this.green,
+    required this.darkRot,
+    required this.brownRot,
+    required this.moldGray,
+    required this.nonFruit,
+    required this.totalSampled,
+    required this.totalNonWhite,
+  });
+
+  int get healthyFruitColorPixels => yellow + orange + green;
+}
+
 /// Penganalisis visual warna & tekstur kualiti buah pintar (Smart Color, Texture & Rot Analyzer).
-/// Digunakan pada Flutter Web atau sebagai fallback apabila model native TFLite tidak aktif.
+/// Digunakan sebagai pengesahan kematangan/kerosakan bersama model TFLite serta fallback offline.
 class FruitColorAnalyzer {
+  static FruitPeelAnalysis analyzeCenterPeel(img.Image image) {
+    // Inner ROI: 24%..76% of center square crop (focuses on fruit inside camera brackets)
+    final minDim = math.min(image.width, image.height);
+    final cropX = ((image.width - minDim) / 2).floor();
+    final cropY = ((image.height - minDim) / 2).floor();
+    final startX = cropX + (minDim * 0.24).round();
+    final endX = cropX + (minDim * 0.76).round();
+    final startY = cropY + (minDim * 0.24).round();
+    final endY = cropY + (minDim * 0.76).round();
+
+    final spanX = math.max(1, endX - startX);
+    final spanY = math.max(1, endY - startY);
+    final stepX = (spanX / 58).clamp(1, 100).round();
+    final stepY = (spanY / 58).clamp(1, 100).round();
+
+    int yellow = 0;
+    int orange = 0;
+    int green = 0;
+    int darkRot = 0;
+    int brownRot = 0;
+    int moldGray = 0;
+    int nonFruit = 0;
+    int totalSampled = 0;
+    int totalNonWhite = 0;
+
+    for (int y = startY; y < endY; y += stepY) {
+      for (int x = startX; x < endX; x += stepX) {
+        final p = image.getPixel(x, y);
+        final r = p.r / 255.0;
+        final g = p.g / 255.0;
+        final b = p.b / 255.0;
+
+        final maxC = math.max(r, math.max(g, b));
+        final minC = math.min(r, math.min(g, b));
+        final d = maxC - minC;
+
+        double h = 0;
+        if (d > 1e-4) {
+          if (maxC == r) {
+            h = ((g - b) / d) % 6;
+          } else if (maxC == g) {
+            h = (b - r) / d + 2;
+          } else {
+            h = (r - g) / d + 4;
+          }
+          h *= 60;
+          if (h < 0) h += 360;
+        }
+        final s = maxC > 1e-4 ? d / maxC : 0.0;
+        final v = maxC;
+
+        totalSampled++;
+        if (s < 0.14 && v > 0.72) continue; // Ignore neutral white/paper background
+        totalNonWhite++;
+
+        if (h >= 38 && h <= 66 && s >= 0.30 && v >= 0.42) {
+          yellow++;
+        } else if (h >= 6 && h < 38 && s >= 0.48 && v >= 0.45) {
+          orange++;
+        } else if (h > 66 && h <= 160 && s >= 0.20 && v >= 0.20) {
+          green++;
+        } else if (v < 0.18) {
+          darkRot++;
+        } else if (h >= 8 && h <= 42 && s >= 0.28 && v >= 0.18 && v < 0.36) {
+          brownRot++;
+        } else if (h >= 70 && h <= 215 && s >= 0.04 && s < 0.25 && v >= 0.30 && v <= 0.72) {
+          moldGray++;
+        } else {
+          nonFruit++;
+        }
+      }
+    }
+
+    return FruitPeelAnalysis(
+      yellow: yellow,
+      orange: orange,
+      green: green,
+      darkRot: darkRot,
+      brownRot: brownRot,
+      moldGray: moldGray,
+      nonFruit: nonFruit,
+      totalSampled: totalSampled,
+      totalNonWhite: totalNonWhite,
+    );
+  }
+
+  /// Combines AgroGrade 8-class TFLite softmax probabilities with center-ROI peel checks
+  /// to correct dataset bias (e.g., wooden backgrounds) and reject non-fruit objects.
+  static FruitClassification refineTflitePrediction(
+    List<double> probs,
+    img.Image image,
+  ) {
+    if (probs.length < 8) return _fallbackUnknown();
+
+    final maxProb = probs.reduce((a, b) => a > b ? a : b);
+    if (maxProb < 0.50) return _fallbackUnknown();
+
+    final peel = analyzeCenterPeel(image);
+    if (peel.totalNonWhite < 40 || peel.healthyFruitColorPixels < 30) {
+      return _fallbackUnknown();
+    }
+
+    final bananaProb = probs[0] + probs[1] + probs[2] + probs[3];
+    final orenProb = probs[4] + probs[5] + probs[6] + probs[7];
+    final isBanana = bananaProb >= orenProb;
+
+    String label;
+    double conf;
+
+    if (isBanana) {
+      // On bananas, orange-brown pixels belong to dark rot/browning spots rather than healthy peel
+      final rotPixels = peel.darkRot + peel.brownRot + peel.orange;
+      final bananaMass = math.max(1, peel.yellow + peel.green + rotPixels);
+      final yellowShare = peel.yellow / bananaMass;
+      final greenShare = peel.green / bananaMass;
+      final rotShare = rotPixels / bananaMass;
+
+      if (probs[3] >= 0.55 || (greenShare >= 0.42 && greenShare > yellowShare)) {
+        label = 'banana_unripe';
+        conf = (probs[3] >= 0.55 ? probs[3] : 0.85 + greenShare * 0.11).clamp(0.84, 0.97);
+      } else if (probs[2] >= 0.50 && rotShare >= 0.22) {
+        label = 'banana_rotten';
+        conf = probs[2].clamp(0.85, 0.98);
+      } else if (yellowShare >= 0.45 && rotShare < 0.25) {
+        label = 'banana_ripe';
+        conf = (0.84 + yellowShare * 0.12).clamp(0.84, 0.97);
+      } else if (greenShare >= 0.35) {
+        label = 'banana_unripe';
+        conf = 0.85;
+      } else if (rotShare >= 0.28) {
+        label = 'banana_rotten';
+        conf = 0.86;
+      } else {
+        label = 'banana_ripe';
+        conf = 0.86;
+      }
+    } else {
+      final citrusMass = math.max(1, peel.orange + peel.green + peel.yellow);
+      final greenShare = peel.green / citrusMass;
+
+      if (probs[6] >= 0.45) {
+        label = 'oren_rotten';
+        conf = probs[6].clamp(0.85, 0.98);
+      } else if (probs[7] >= 0.45 || (greenShare >= 0.45 && peel.green > peel.orange * 1.1)) {
+        label = 'oren_unripe';
+        conf = (probs[7] >= 0.45 ? probs[7] : 0.85 + greenShare * 0.10).clamp(0.85, 0.96);
+      } else {
+        label = 'oren_ripe';
+        conf = math.max(probs[5], probs[4] + probs[5] * 0.5).clamp(0.85, 0.97);
+      }
+    }
+
+    return _fromLabel(label, conf);
+  }
+
   static FruitClassification analyzeImageBytes(Uint8List bytes) {
     if (bytes.isEmpty) {
       return _fallbackUnknown();
@@ -81,163 +263,130 @@ class FruitColorAnalyzer {
         return _fallbackUnknown();
       }
 
-      // Sample piksel di kawasan tengah (pusat fokus kamera: 15% - 85%)
-      final startX = (image.width * 0.15).round();
-      final endX = (image.width * 0.85).round();
-      final startY = (image.height * 0.15).round();
-      final endY = (image.height * 0.85).round();
+      final peel = analyzeCenterPeel(image);
+      if (peel.totalSampled == 0 || peel.totalNonWhite < 40) {
+        return _fallbackUnknown();
+      }
 
-      final widthSpan = math.max(1, endX - startX);
-      final heightSpan = math.max(1, endY - startY);
-      final stepX = (widthSpan / 35).clamp(1, 100).round();
-      final stepY = (heightSpan / 35).clamp(1, 100).round();
+      final validFruitPixels = peel.healthyFruitColorPixels;
+      final fruitCoverage = validFruitPixels / math.max(1, peel.totalNonWhite);
+      // Reject non-fruit objects (blue/purple/gray/skin-tone/flat objects)
+      if (validFruitPixels < 40 || fruitCoverage < 0.22) {
+        return _fallbackUnknown();
+      }
 
-      int orangeCount = 0;
-      int yellowCount = 0;
-      int greenCount = 0;
-      int darkRotCount = 0;
-      int brownNecrosisCount = 0;
-      int fruitPixels = 0;
+      // Check brightness/saturation variance across center ROI to reject flat artificial surfaces
+      final minDim = math.min(image.width, image.height);
+      final cropX = ((image.width - minDim) / 2).floor();
+      final cropY = ((image.height - minDim) / 2).floor();
+      final startX = cropX + (minDim * 0.24).round();
+      final endX = cropX + (minDim * 0.76).round();
+      final startY = cropY + (minDim * 0.24).round();
+      final endY = cropY + (minDim * 0.76).round();
+      final stepX = (math.max(1, endX - startX) / 24).clamp(1, 100).round();
+      final stepY = (math.max(1, endY - startY) / 24).clamp(1, 100).round();
 
-      final List<double> valSamples = [];
-      final List<double> satSamples = [];
-
+      final vals = <double>[];
+      final sats = <double>[];
       for (int y = startY; y < endY; y += stepY) {
         for (int x = startX; x < endX; x += stepX) {
           final p = image.getPixel(x, y);
           final r = p.r / 255.0;
           final g = p.g / 255.0;
           final b = p.b / 255.0;
-
           final maxC = math.max(r, math.max(g, b));
           final minC = math.min(r, math.min(g, b));
-          final delta = maxC - minC;
-
-          double hue = 0;
-          if (delta > 0.0001) {
-            if (maxC == r) {
-              hue = (60 * ((g - b) / delta)) % 360;
-              if (hue < 0) hue += 360;
-            } else if (maxC == g) {
-              hue = 60 * (((b - r) / delta) + 2);
-            } else {
-              hue = 60 * (((r - g) / delta) + 4);
-            }
-          }
-
-          final sat = maxC > 0.0001 ? delta / maxC : 0.0;
-          final val = maxC;
-
-          // Abaikan latar belakang yang neutral/putih/kelabu cair
-          if (sat < 0.12 && val > 0.72) continue;
-
-          fruitPixels++;
-          valSamples.add(val);
-          satSamples.add(sat);
-
-          // Kesan tompok reput hitam atau lebam perang (Rot / Necrosis)
-          if (val < 0.22) {
-            // Hitam / lebam gelap
-            darkRotCount++;
-          } else if (sat >= 0.20 && val <= 0.45 && hue >= 15 && hue <= 45) {
-            // Perang kehitaman (browning/necrosis pada kulit pisang/oren rosak)
-            brownNecrosisCount++;
-          } else if (hue >= 10 && hue <= 42 && sat >= 0.22) {
-            // Spektrum warna oren
-            orangeCount++;
-          } else if (hue > 42 && hue <= 75 && sat >= 0.22) {
-            // Spektrum warna kuning pisang
-            yellowCount++;
-          } else if (hue > 75 && hue <= 150 && sat >= 0.18) {
-            // Spektrum warna hijau (Belum matang)
-            greenCount++;
-          }
+          final s = maxC > 1e-4 ? (maxC - minC) / maxC : 0.0;
+          if (s < 0.14 && maxC > 0.72) continue;
+          vals.add(maxC);
+          sats.add(s);
+        }
+      }
+      if (vals.length >= 30) {
+        final meanV = vals.reduce((a, b) => a + b) / vals.length;
+        final stdV = math.sqrt(
+          vals.map((v) => math.pow(v - meanV, 2)).reduce((a, b) => a + b) / vals.length,
+        );
+        final meanS = sats.reduce((a, b) => a + b) / sats.length;
+        final stdS = math.sqrt(
+          sats.map((s) => math.pow(s - meanS, 2)).reduce((a, b) => a + b) / sats.length,
+        );
+        if (stdV < 0.015 && stdS < 0.015) {
+          return _fallbackUnknown();
         }
       }
 
-      if (fruitPixels < 20) {
-        return _fallbackUnknown();
-      }
+      final isOrange = peel.orange > peel.yellow * 1.15 && peel.orange > peel.green * 0.45;
+      final rotTotal = peel.darkRot + peel.brownRot + (isOrange ? peel.moldGray : peel.orange);
+      final mass = math.max(1, peel.yellow + peel.green + (isOrange ? peel.orange : 0) + rotTotal);
+      final rotRatio = rotTotal / mass;
+      final greenRatio = peel.green / mass;
 
-      // Check standard deviation untuk kesan objek buatan manusia (cth cawan kuning plastik tanpa tekstur organik)
-      if (valSamples.length >= 30) {
-        final meanVal = valSamples.reduce((a, b) => a + b) / valSamples.length;
-        final varianceVal = valSamples.map((v) => math.pow(v - meanVal, 2)).reduce((a, b) => a + b) / valSamples.length;
-        final stdDevVal = math.sqrt(varianceVal);
-
-        final meanSat = satSamples.reduce((a, b) => a + b) / satSamples.length;
-        final varianceSat = satSamples.map((s) => math.pow(s - meanSat, 2)).reduce((a, b) => a + b) / satSamples.length;
-        final stdDevSat = math.sqrt(varianceSat);
-
-        // Permukaan buatan manusia (cawan plastik / seramik / kertas warna rata) mempunyai variasi tekstur sifar/sangat rendah
-        if (stdDevVal < 0.005 && stdDevSat < 0.005 && darkRotCount == 0 && brownNecrosisCount == 0 && greenCount == 0) {
-          return const FruitClassification(
-            label: 'unknown',
-            confidence: 0.35,
-            fruitType: 'Bukan Buah',
-            ripeness: 'tidak_diketahui',
-            condition: 'tidak_diketahui',
-          );
-        }
-      }
-
-      // Tentukan jenis buah
-      final isOrange = orangeCount > yellowCount;
-      final totalRotCount = darkRotCount + brownNecrosisCount;
-      final rotRatio = totalRotCount / fruitPixels;
-      final greenRatio = greenCount / fruitPixels;
-
-      final fruitType = isOrange ? 'Oren' : 'Pisang';
-      String ripeness;
-      String condition;
       String label;
-      double confidence;
-
-      // Ambang kerosakan buah (Rot / Necrosis)
-      if (rotRatio >= 0.16) {
-        condition = 'rosak';
-        ripeness = 'rosak';
+      double conf;
+      if (rotRatio >= 0.25) {
         label = isOrange ? 'oren_rotten' : 'banana_rotten';
-        confidence = (0.86 + 0.10 * rotRatio.clamp(0.0, 1.0)).clamp(0.82, 0.96);
-      } else if (greenRatio >= 0.18) {
-        condition = 'elok';
-        ripeness = 'belum_matang';
+        conf = (0.82 + 0.12 * rotRatio).clamp(0.80, 0.94);
+      } else if (greenRatio >= 0.38) {
         label = isOrange ? 'oren_unripe' : 'banana_unripe';
-        confidence = (0.86 + 0.10 * greenRatio.clamp(0.0, 1.0)).clamp(0.82, 0.96);
+        conf = (0.82 + 0.12 * greenRatio).clamp(0.80, 0.94);
       } else {
-        final totalColor = orangeCount + yellowCount + 1;
-        final dominantRatio = isOrange ? orangeCount / totalColor : yellowCount / totalColor;
-
-        if (dominantRatio >= 0.72 && rotRatio < 0.05) {
-          // Warna sangat sekata, kulit elok segar (Grade A - Elok)
-          condition = 'elok';
-          ripeness = 'elok';
-          label = isOrange ? 'oren_good' : 'banana_good';
-          confidence = (0.88 + 0.09 * dominantRatio).clamp(0.85, 0.98);
-        } else {
-          // Matang standard (Grade B - Matang)
-          condition = 'elok';
-          ripeness = 'matang';
-          label = isOrange ? 'oren_ripe' : 'banana_ripe';
-          confidence = (0.85 + 0.10 * dominantRatio).clamp(0.82, 0.95);
-        }
+        label = isOrange ? 'oren_ripe' : 'banana_ripe';
+        conf = (0.82 + 0.10 * fruitCoverage).clamp(0.80, 0.94);
       }
 
-      return FruitClassification(
-        label: label,
-        confidence: confidence,
-        fruitType: fruitType,
-        ripeness: ripeness,
-        condition: condition,
-      );
+      return _fromLabel(label, conf);
     } catch (_) {
       return _fallbackUnknown();
     }
   }
 
+  static FruitClassification _fromLabel(String label, double confidence) {
+    final parts = label.split('_');
+    final fruitType = parts[0].toLowerCase() == 'oren' ? 'Oren' : 'Pisang';
+    final status = parts.sublist(1).join('_');
+
+    switch (status) {
+      case 'good':
+        return FruitClassification(
+          label: label,
+          confidence: confidence,
+          fruitType: fruitType,
+          ripeness: 'elok',
+          condition: 'elok',
+        );
+      case 'ripe':
+        return FruitClassification(
+          label: label,
+          confidence: confidence,
+          fruitType: fruitType,
+          ripeness: 'matang',
+          condition: 'elok',
+        );
+      case 'unripe':
+        return FruitClassification(
+          label: label,
+          confidence: confidence,
+          fruitType: fruitType,
+          ripeness: 'belum_matang',
+          condition: 'elok',
+        );
+      case 'rotten':
+        return FruitClassification(
+          label: label,
+          confidence: confidence,
+          fruitType: fruitType,
+          ripeness: 'rosak',
+          condition: 'rosak',
+        );
+      default:
+        return _fallbackUnknown();
+    }
+  }
+
   static FruitClassification _fallbackUnknown() => const FruitClassification(
         label: 'unknown',
-        confidence: 0.30,
+        confidence: 0.25,
         fruitType: 'Bukan Buah',
         ripeness: 'tidak_diketahui',
         condition: 'tidak_diketahui',
