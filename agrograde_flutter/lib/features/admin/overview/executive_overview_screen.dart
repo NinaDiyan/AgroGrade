@@ -492,95 +492,131 @@ class _QualityDonut extends ConsumerWidget {
               style: AppTextStyles.titleLarge.copyWith(color: isDark ? Colors.white : AppColors.adminText)),
           Text('${t.total}: $total ${t.units}',
               style: AppTextStyles.bodySmall.copyWith(color: isDark ? Colors.white60 : AppColors.adminTextMuted)),
-          const SizedBox(height: 2),
-          Text(
-            t.pick(
-              'Inner: Total Good vs Rotten · Outer: Breakdown',
-              'Dalam: Jumlah Elok vs Rosak · Luar: Pecahan',
-            ),
-            style: AppTextStyles.bodySmall.copyWith(
-              color: isDark ? Colors.white54 : AppColors.adminTextMuted,
-              fontSize: 11,
-            ),
-          ),
           const SizedBox(height: 16),
-          SizedBox(
-            height: 176,
-            child: total == 0
-                ? Center(
+          total == 0
+              ? SizedBox(
+                  height: 130,
+                  child: Center(
                     child: Container(
                       width: 110,
                       height: 110,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(color: isDark ? const Color(0xFF1E382B) : const Color(0xFFE5E7EB), width: 14),
+                        border: Border.all(
+                            color: isDark ? const Color(0xFF1E382B) : const Color(0xFFE5E7EB),
+                            width: 14),
                       ),
                       child: Center(
                         child: Text(
                           t.noData,
-                          style: AppTextStyles.labelSmall.copyWith(color: isDark ? Colors.white38 : AppColors.adminTextFaint),
+                          style: AppTextStyles.labelSmall.copyWith(
+                              color: isDark ? Colors.white38 : AppColors.adminTextFaint),
                         ),
                       ),
                     ),
-                  )
-                : Center(
-                    child: SizedBox(
-                      width: 176,
-                      height: 176,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          PieChart(PieChartData(
-                            startDegreeOffset: -90,
-                            sections: [
-                              PieChartSectionData(
-                                  value: legacyGood.toDouble(),
-                                  color: AppColors.chartBlue,
-                                  title: '',
-                                  radius: 30),
-                              PieChartSectionData(
-                                  value: ripe.toDouble(),
-                                  color: AppColors.chartGreen,
-                                  title: '',
-                                  radius: 30),
-                              PieChartSectionData(
-                                  value: unripe.toDouble(),
-                                  color: AppColors.chartOrange,
-                                  title: '',
-                                  radius: 30),
-                              PieChartSectionData(
-                                  value: rotten.toDouble(),
-                                  color: AppColors.chartRed,
-                                  title: '',
-                                  radius: 30),
-                            ].where((s) => s.value > 0).toList(),
-                            centerSpaceRadius: 53,
-                            sectionsSpace: 2,
-                          )),
-                          IgnorePointer(
-                            child: PieChart(PieChartData(
-                              startDegreeOffset: -90,
-                              sections: [
-                                PieChartSectionData(
-                                    value: totalGood.toDouble(),
-                                    color: AppColors.chartBlue,
-                                    title: '',
-                                    radius: 18),
-                                PieChartSectionData(
-                                    value: rotten.toDouble(),
-                                    color: AppColors.chartRed.withValues(alpha: 0.85),
-                                    title: '',
-                                    radius: 18),
-                              ].where((s) => s.value > 0).toList(),
-                              centerSpaceRadius: 30,
-                              sectionsSpace: 2,
-                            )),
+                  ),
+                )
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                t.pick('Quality Breakdown', 'Pecahan Kualiti'),
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              SizedBox(
+                                width: 120,
+                                height: 120,
+                                child: PieChart(PieChartData(
+                                  startDegreeOffset: -90,
+                                  sections: [
+                                    PieChartSectionData(
+                                        value: legacyGood.toDouble(),
+                                        color: AppColors.chartBlue,
+                                        title: '',
+                                        radius: 28),
+                                    PieChartSectionData(
+                                        value: ripe.toDouble(),
+                                        color: AppColors.chartGreen,
+                                        title: '',
+                                        radius: 28),
+                                    PieChartSectionData(
+                                        value: unripe.toDouble(),
+                                        color: AppColors.chartOrange,
+                                        title: '',
+                                        radius: 28),
+                                    PieChartSectionData(
+                                        value: rotten.toDouble(),
+                                        color: AppColors.chartRed,
+                                        title: '',
+                                        radius: 28),
+                                  ].where((s) => s.value > 0).toList(),
+                                  centerSpaceRadius: 24,
+                                  sectionsSpace: 2,
+                                )),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                t.pick('Total Good vs Rotten', 'Jumlah Elok vs Rosak'),
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              SizedBox(
+                                width: 120,
+                                height: 120,
+                                child: PieChart(PieChartData(
+                                  startDegreeOffset: -90,
+                                  sections: [
+                                    PieChartSectionData(
+                                        value: totalGood.toDouble(),
+                                        color: AppColors.chartBlue,
+                                        title: '',
+                                        radius: 28),
+                                    PieChartSectionData(
+                                        value: rotten.toDouble(),
+                                        color: AppColors.chartRed,
+                                        title: '',
+                                        radius: 28),
+                                  ].where((s) => s.value > 0).toList(),
+                                  centerSpaceRadius: 24,
+                                  sectionsSpace: 2,
+                                )),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-          ),
+                ),
           const SizedBox(height: 16),
           _Legend(t.pick('Total Good', 'Jumlah Elok'), AppColors.chartBlue, totalGood, '$totalGoodPct%', isSummary: true),
           Divider(height: 12, color: isDark ? Colors.white12 : AppColors.beigeBorder),

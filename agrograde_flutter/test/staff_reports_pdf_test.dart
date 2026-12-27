@@ -273,8 +273,10 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Double-ring donut renders 2 concentric PieChart widgets
+      // Side-by-side separate charts render 2 PieChart widgets
       expect(find.byType(PieChart), findsNWidgets(2));
+      expect(find.text('Quality Breakdown'), findsOneWidget);
+      expect(find.text('Total Good vs Rotten'), findsOneWidget);
 
       // Top KPI row stays exact (Total=12, Good=10, Good Rate=83.3%)
       expect(find.text('12'), findsOneWidget);

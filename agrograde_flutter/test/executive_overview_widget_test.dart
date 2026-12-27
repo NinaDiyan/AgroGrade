@@ -222,8 +222,10 @@ void main() {
           .ancestor(of: find.text('Quality Distribution'), matching: find.byType(Column))
           .first;
 
-      // Double-ring donut renders 2 concentric PieChart widgets
+      // Side-by-side separate charts render 2 PieChart widgets
       expect(find.byType(PieChart), findsNWidgets(2));
+      expect(find.text('Quality Breakdown'), findsOneWidget);
+      expect(find.text('Total Good vs Rotten'), findsOneWidget);
 
       expect(find.text('Total: 12 units'), findsOneWidget);
       expect(
