@@ -61,6 +61,9 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
   double _maxZoom = 1.0;
   double _currentZoom = 1.0;
   double _baseZoom = 1.0;
+  FlashMode _flashMode = FlashMode.off;
+  bool _hardwareFlashSupported = true;
+  bool _isScreenFlashActive = false;
 
   @override
   void initState() {
@@ -104,6 +107,14 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
 
     try {
       await controller.initialize();
+      _flashMode = FlashMode.off;
+      try {
+        await controller.setFlashMode(FlashMode.off);
+        _hardwareFlashSupported = true;
+      } catch (flashError) {
+        _hardwareFlashSupported = false;
+        debugPrint('[CameraScreen] Flash not supported by device: $flashError');
+      }
       double minZ = 1.0;
       double maxZ = 1.0;
       try {
@@ -149,10 +160,80 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
     }
   }
 
+  Future<void> _toggleFlash() async {
+    final t = ref.read(translationsProvider);
+    final FlashMode nextMode;
+    switch (_flashMode) {
+      case FlashMode.off:
+        nextMode = FlashMode.torch;
+        break;
+      case FlashMode.torch:
+        nextMode = FlashMode.auto;
+        break;
+      case FlashMode.auto:
+      default:
+        nextMode = FlashMode.off;
+        break;
+    }
+
+    if (_cameraController != null && _cameraController!.value.isInitialized) {
+      try {
+        await _cameraController!.setFlashMode(nextMode);
+        _hardwareFlashSupported = true;
+      } catch (e) {
+        _hardwareFlashSupported = false;
+        debugPrint('[CameraScreen] Flash mode fallback to screen flash: $e');
+      }
+    }
+
+    if (!mounted) return;
+    setState(() => _flashMode = nextMode);
+
+    final String label;
+    switch (nextMode) {
+      case FlashMode.torch:
+        label = _hardwareFlashSupported
+            ? t.pick('Flash: On (Torch)', 'Lampu Kilat: Hidup')
+            : t.pick(
+                'Screen Flash: On (no hardware LED detected)',
+                'Lampu Kilat Skrin: Hidup (tiada LED perkakasan)',
+              );
+        break;
+      case FlashMode.auto:
+        label = t.pick('Flash: Auto', 'Lampu Kilat: Auto');
+        break;
+      case FlashMode.off:
+      default:
+        label = t.pick('Flash: Off', 'Lampu Kilat: Tutup');
+        break;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.removeCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(label, style: const TextStyle(color: Colors.white)),
+        backgroundColor: nextMode == FlashMode.off
+            ? const Color(0xFF374151)
+            : AppColors.forest,
+        duration: const Duration(milliseconds: 1400),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.all(16),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _scanAnim.dispose();
-    _cameraController?.dispose();
+    final controller = _cameraController;
+    if (controller != null &&
+        _flashMode != FlashMode.off &&
+        controller.value.isInitialized) {
+      controller.setFlashMode(FlashMode.off).catchError((_) {});
+    }
+    controller?.dispose();
     super.dispose();
   }
 
@@ -185,7 +266,19 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
       if (source == ImageSource.camera &&
           _cameraController != null &&
           _cameraController!.value.isInitialized) {
-        xFile = await _cameraController!.takePicture();
+        if (_flashMode != FlashMode.off && !_hardwareFlashSupported) {
+          setState(() => _isScreenFlashActive = true);
+          await Future.delayed(const Duration(milliseconds: 120));
+          try {
+            xFile = await _cameraController!.takePicture();
+          } finally {
+            if (mounted) {
+              setState(() => _isScreenFlashActive = false);
+            }
+          }
+        } else {
+          xFile = await _cameraController!.takePicture();
+        }
       } else {
         xFile = await _picker.pickImage(
           source: source,
@@ -474,6 +567,13 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
             ),
           ),
 
+          if (_isScreenFlashActive)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Container(color: Colors.white.withValues(alpha: 0.9)),
+              ),
+            ),
+
           // ── Top bar ──────────────────────────────────────────────────
           SafeArea(
             child: Padding(
@@ -489,7 +589,19 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
                         onTap: () => context.go(AppRoutes.staffHome),
                       ),
                       _pill(t.pick('AI Vision · Active', 'Visi AI · Aktif'), isActive: true),
-                      _glassButton(icon: Icons.flash_off_rounded, onTap: () {}),
+                      _glassButton(
+                        key: const ValueKey('camera_flash_button'),
+                        icon: _flashMode == FlashMode.torch
+                            ? Icons.flash_on_rounded
+                            : (_flashMode == FlashMode.auto
+                                ? Icons.flash_auto_rounded
+                                : Icons.flash_off_rounded),
+                        isActive: _flashMode != FlashMode.off,
+                        activeColor: _flashMode == FlashMode.torch
+                            ? const Color(0xFFFBBF24)
+                            : AppColors.mint,
+                        onTap: _toggleFlash,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -679,18 +791,35 @@ class _CameraScreenState extends ConsumerState<CameraScreen> with TickerProvider
         ),
       );
 
-  Widget _glassButton({required IconData icon, required VoidCallback onTap}) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 40, height: 40,
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.45),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+  Widget _glassButton({
+    Key? key,
+    required IconData icon,
+    required VoidCallback onTap,
+    bool isActive = false,
+    Color? activeColor,
+  }) {
+    final tint = activeColor ?? AppColors.mint;
+    return GestureDetector(
+      key: key,
+      onTap: onTap,
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: isActive
+              ? tint.withValues(alpha: 0.25)
+              : Colors.black.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isActive
+                ? tint.withValues(alpha: 0.85)
+                : Colors.white.withValues(alpha: 0.15),
           ),
-          child: Icon(icon, color: Colors.white, size: 18),
         ),
-      );
+        child: Icon(icon, color: isActive ? tint : Colors.white, size: 18),
+      ),
+    );
+  }
 
   Widget _zoomQuickButton(String label, double value) {
     final isSelected = (_currentZoom - value).abs() < 0.1;

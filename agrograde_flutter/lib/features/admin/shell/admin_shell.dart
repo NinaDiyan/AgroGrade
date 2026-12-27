@@ -8,7 +8,9 @@ import '../../../core/theme/theme_provider.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/localization/translations.dart';
+import '../../../core/providers/stock_alert_providers.dart';
 import '../../../features/auth/auth_provider.dart';
+import '../widgets/stock_alerts_panel.dart';
 
 const String kAdminWebPortalUrl =
     'https://agrograde-d5004.web.app/#/admin/overview';
@@ -267,6 +269,105 @@ class _AdminSidebar extends ConsumerWidget {
                   );
                 }).toList(),
               ),
+            ),
+
+            // Stock & Monthly Order Alerts Button in Sidebar
+            Builder(
+              builder: (sidebarContext) {
+                final unreadCount = ref.watch(unreadStockAlertsCountProvider);
+                final hasUnread = unreadCount > 0;
+                return Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF182D22) : const Color(0xFFEBE5D8),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: hasUnread
+                          ? AppColors.error.withValues(alpha: 0.45)
+                          : (isDark
+                              ? Colors.white.withValues(alpha: 0.1)
+                              : AppColors.beigeBorder),
+                    ),
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      key: const ValueKey('admin_notifications_button_sidebar'),
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () {
+                        final scaffold = Scaffold.maybeOf(sidebarContext);
+                        if (scaffold?.isDrawerOpen ?? false) {
+                          final rootNavigator = Navigator.of(sidebarContext);
+                          Navigator.pop(sidebarContext);
+                          showStockAlertsPanel(
+                            rootNavigator.context,
+                            onNavigate: onNavigate,
+                          );
+                        } else {
+                          showStockAlertsPanel(
+                            sidebarContext,
+                            onNavigate: onNavigate,
+                          );
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              hasUnread
+                                  ? Icons.notifications_active_rounded
+                                  : Icons.notifications_outlined,
+                              color: hasUnread
+                                  ? AppColors.error
+                                  : (isDark ? AppColors.mint : AppColors.forest),
+                              size: 18,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                t.notifications,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark ? Colors.white : AppColors.slate,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: hasUnread
+                                    ? AppColors.error
+                                    : (isDark
+                                        ? AppColors.mint.withValues(alpha: 0.18)
+                                        : AppColors.forest.withValues(alpha: 0.1)),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                unreadCount > 99 ? '99+' : '$unreadCount',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: hasUnread
+                                      ? Colors.white
+                                      : (isDark ? AppColors.mint : AppColors.forest),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
 
             // Language Quick Switcher in Sidebar
@@ -559,17 +660,22 @@ class _MobileTopBar extends ConsumerWidget implements PreferredSizeWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Text(
-            'AgroGrade',
-            style: AppTextStyles.titleMedium.copyWith(
-              color: isDark ? Colors.white : AppColors.forest,
-              fontWeight: FontWeight.bold,
+          Flexible(
+            child: Text(
+              'AgroGrade',
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.titleMedium.copyWith(
+                color: isDark ? Colors.white : AppColors.forest,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
       ),
       actions: [
         IconButton(
+          padding: const EdgeInsets.all(6),
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
           tooltip: t.pick('Switch to Bahasa Melayu', 'Tukar ke Bahasa Inggeris'),
           icon: Text(
             ref.watch(languageProvider) == AppLanguage.english ? '🇲🇾' : '🇬🇧',
@@ -578,6 +684,8 @@ class _MobileTopBar extends ConsumerWidget implements PreferredSizeWidget {
           onPressed: () => ref.read(languageProvider.notifier).toggleLanguage(),
         ),
         IconButton(
+          padding: const EdgeInsets.all(6),
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
           tooltip: isDark
               ? t.pick('Switch to Light Mode', 'Tukar ke Mod Cerah')
               : t.pick('Switch to Dark Mode', 'Tukar ke Mod Gelap'),
@@ -588,8 +696,65 @@ class _MobileTopBar extends ConsumerWidget implements PreferredSizeWidget {
           ),
           onPressed: () => ref.read(themeModeProvider.notifier).toggleTheme(),
         ),
-        Icon(Icons.notifications_outlined, color: isDark ? Colors.white70 : AppColors.adminTextMuted, size: 22),
-        const SizedBox(width: 16),
+        Builder(
+          builder: (ctx) {
+            final unreadCount = ref.watch(unreadStockAlertsCountProvider);
+            return IconButton(
+              key: const ValueKey('admin_notifications_button_mobile'),
+              padding: const EdgeInsets.all(6),
+              constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+              tooltip: t.notifications,
+              onPressed: () => showStockAlertsPanel(
+                ctx,
+                onNavigate: (route) => ctx.go(route),
+              ),
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    unreadCount > 0
+                        ? Icons.notifications_active_rounded
+                        : Icons.notifications_outlined,
+                    color: unreadCount > 0
+                        ? (isDark ? AppColors.mint : AppColors.forest)
+                        : (isDark ? Colors.white70 : AppColors.adminTextMuted),
+                    size: 22,
+                  ),
+                  if (unreadCount > 0)
+                    Positioned(
+                      right: -5,
+                      top: -4,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          minHeight: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.error,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Center(
+                          child: Text(
+                            unreadCount > 99 ? '99+' : '$unreadCount',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(width: 6),
       ],
     );
   }

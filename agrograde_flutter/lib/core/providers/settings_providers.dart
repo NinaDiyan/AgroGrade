@@ -10,6 +10,8 @@ class SystemSettings {
   final bool offlineMode;
   final double confidenceThreshold;
   final String language;
+  final bool stockAlertsEnabled;
+  final int monthlyOrderDay;
 
   const SystemSettings({
     this.lowThreshold = 300,
@@ -19,9 +21,12 @@ class SystemSettings {
     this.offlineMode = false,
     this.confidenceThreshold = 85.0,
     this.language = 'en',
+    this.stockAlertsEnabled = true,
+    this.monthlyOrderDay = 1,
   });
 
   factory SystemSettings.fromMap(Map<String, dynamic> d) {
+    final rawOrderDay = (d['monthlyOrderDay'] as num?)?.toInt() ?? 1;
     return SystemSettings(
       lowThreshold: (d['lowThreshold'] ?? 300) as int,
       criticalThreshold: (d['criticalThreshold'] ?? 100) as int,
@@ -30,6 +35,8 @@ class SystemSettings {
       offlineMode: (d['offlineMode'] ?? false) as bool,
       confidenceThreshold: ((d['confidenceThreshold'] ?? 85.0) as num).toDouble(),
       language: (d['language'] ?? 'en') as String,
+      stockAlertsEnabled: (d['stockAlertsEnabled'] ?? true) as bool,
+      monthlyOrderDay: rawOrderDay.clamp(1, 28),
     );
   }
 
@@ -47,6 +54,8 @@ class SystemSettings {
         'offlineMode': offlineMode,
         'confidenceThreshold': confidenceThreshold,
         'language': language,
+        'stockAlertsEnabled': stockAlertsEnabled,
+        'monthlyOrderDay': monthlyOrderDay.clamp(1, 28),
       };
 }
 

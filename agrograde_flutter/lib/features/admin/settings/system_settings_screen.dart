@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/providers/settings_providers.dart';
 import '../../../core/services/firestore_service.dart';
@@ -10,6 +11,7 @@ import '../../../shared/widgets/user_manual_dialog.dart';
 import '../../../shared/widgets/video_manual_dialog.dart';
 import '../../../shared/widgets/project_demo_video_dialog.dart';
 import '../shell/admin_shell.dart';
+import '../widgets/stock_alerts_panel.dart';
 
 class SystemSettingsScreen extends ConsumerStatefulWidget {
   const SystemSettingsScreen({super.key});
@@ -24,6 +26,8 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
   final _criticalCtrl = TextEditingController();
 
   bool _emailAlerts = true;
+  bool _stockAlertsEnabled = true;
+  int _monthlyOrderDay = 1;
   bool _autoGrading = true;
   bool _offlineMode = false;
   double _confidenceThreshold = 85;
@@ -90,6 +94,8 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
         offlineMode: _offlineMode,
         confidenceThreshold: _confidenceThreshold,
         language: activeLang.code,
+        stockAlertsEnabled: _stockAlertsEnabled,
+        monthlyOrderDay: _monthlyOrderDay.clamp(1, 28),
       );
 
       if (FirestoreService.isFirebaseAvailable) {
@@ -137,6 +143,8 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
         _criticalCtrl.text = settings.criticalThreshold.toString();
         setState(() {
           _emailAlerts = settings.emailAlerts;
+          _stockAlertsEnabled = settings.stockAlertsEnabled;
+          _monthlyOrderDay = settings.monthlyOrderDay.clamp(1, 28);
           _autoGrading = settings.autoGrading;
           _offlineMode = settings.offlineMode;
           _confidenceThreshold = settings.confidenceThreshold;
@@ -297,6 +305,131 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
                   t.emailAlertsDesc,
                   _emailAlerts,
                   (v) => setState(() => _emailAlerts = v),
+                ),
+                const SizedBox(height: 14),
+                _ToggleSetting(
+                  t.pick(
+                    'Stock & Monthly Order Alerts',
+                    'Amaran Stok & Pesanan Bulanan',
+                  ),
+                  t.pick(
+                    'Real-time low/out-of-stock alerts and recurring monthly supplier order reminders.',
+                    'Amaran stok rendah/habis secara masa nyata serta peringatan pesanan bulanan kepada pembekal.',
+                  ),
+                  _stockAlertsEnabled,
+                  (v) => setState(() => _stockAlertsEnabled = v),
+                  key: const ValueKey('settings_stock_alerts_toggle'),
+                ),
+                const SizedBox(height: 14),
+                Opacity(
+                  opacity: _stockAlertsEnabled ? 1.0 : 0.5,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t.pick(
+                                'Monthly Supplier Order Day',
+                                'Hari Pesanan Bulanan Pembekal',
+                              ),
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                color: isDark ? Colors.white : AppColors.adminText,
+                              ),
+                            ),
+                            Text(
+                              t.pick(
+                                'Reminder triggers every month on this day for suppliers without an order.',
+                                'Peringatan dipaparkan setiap bulan pada hari ini bagi pembekal yang belum dipesan.',
+                              ),
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: isDark
+                                    ? Colors.white70
+                                    : AppColors.adminTextMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF17291F)
+                              : const Color(0xFFF9FAFB),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isDark
+                                ? AppColors.mint.withValues(alpha: 0.25)
+                                : AppColors.adminBorder,
+                          ),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<int>(
+                            key: const ValueKey(
+                              'settings_monthly_order_day_dropdown',
+                            ),
+                            value: _monthlyOrderDay.clamp(1, 28),
+                            dropdownColor: isDark
+                                ? const Color(0xFF17291F)
+                                : Colors.white,
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: isDark ? Colors.white : AppColors.adminText,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            items: [
+                              for (int d = 1; d <= 28; d++)
+                                DropdownMenuItem<int>(
+                                  value: d,
+                                  child: Text(
+                                    t.pick('Day $d', 'Hari $d'),
+                                  ),
+                                ),
+                            ],
+                            onChanged: _stockAlertsEnabled
+                                ? (val) {
+                                    if (val != null) {
+                                      setState(() => _monthlyOrderDay = val);
+                                    }
+                                  }
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('settings_view_alerts_button'),
+                    onPressed: () => showStockAlertsPanel(
+                      context,
+                      onNavigate: (route) => GoRouter.maybeOf(context)?.go(route),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: isDark ? AppColors.mint : AppColors.forest,
+                      side: BorderSide(
+                        color: isDark
+                            ? AppColors.mint.withValues(alpha: 0.45)
+                            : AppColors.forest.withValues(alpha: 0.4),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                    ),
+                    icon: const Icon(Icons.notifications_active_outlined, size: 17),
+                    label: Text(
+                      t.pick('View Stock Alerts', 'Lihat Amaran Stok'),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -666,7 +799,13 @@ class _ToggleSetting extends StatelessWidget {
   final String title, subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
-  const _ToggleSetting(this.title, this.subtitle, this.value, this.onChanged);
+  const _ToggleSetting(
+    this.title,
+    this.subtitle,
+    this.value,
+    this.onChanged, {
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {

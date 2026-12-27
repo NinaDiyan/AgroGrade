@@ -112,5 +112,57 @@ void main() {
       expect(find.text('Ladang Segar (75)'), findsOneWidget);
       expect(find.text('Select Supplier'), findsNothing);
     });
+
+    testWidgets('Flash button cycles Off -> On (Torch) -> Auto -> Off with SnackBar feedback',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: CameraScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final flashBtn = find.byKey(const ValueKey('camera_flash_button'));
+      expect(flashBtn, findsOneWidget);
+      expect(
+        find.descendant(of: flashBtn, matching: find.byIcon(Icons.flash_off_rounded)),
+        findsOneWidget,
+      );
+
+      // Off -> On (Torch)
+      await tester.tap(flashBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        find.descendant(of: flashBtn, matching: find.byIcon(Icons.flash_on_rounded)),
+        findsOneWidget,
+      );
+      expect(find.text('Flash: On (Torch)'), findsOneWidget);
+
+      // On (Torch) -> Auto
+      await tester.tap(flashBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        find.descendant(of: flashBtn, matching: find.byIcon(Icons.flash_auto_rounded)),
+        findsOneWidget,
+      );
+      expect(find.text('Flash: Auto'), findsOneWidget);
+
+      // Auto -> Off
+      await tester.tap(flashBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        find.descendant(of: flashBtn, matching: find.byIcon(Icons.flash_off_rounded)),
+        findsOneWidget,
+      );
+      expect(find.text('Flash: Off'), findsOneWidget);
+
+      expect(tester.takeException(), isNull);
+    });
   });
 }
