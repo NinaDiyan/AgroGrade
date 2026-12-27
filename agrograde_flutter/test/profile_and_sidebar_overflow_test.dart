@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:agrograde/core/localization/language_provider.dart';
 import 'package:agrograde/core/providers/inspection_providers.dart';
+import 'package:agrograde/core/providers/settings_providers.dart';
+import 'package:agrograde/core/theme/app_theme.dart';
 import 'package:agrograde/core/theme/theme_provider.dart';
+import 'package:agrograde/features/admin/settings/system_settings_screen.dart';
 import 'package:agrograde/features/admin/shell/admin_shell.dart';
 import 'package:agrograde/features/staff/profile/profile_screen.dart';
 import 'package:agrograde/features/staff/widgets/staff_bottom_nav.dart';
@@ -187,6 +191,137 @@ void main() {
         (widget) => widget is Stack && widget.clipBehavior == Clip.none,
       );
       expect(stackFinder, findsOneWidget);
+    });
+
+    testWidgets('AdminShell shows bilingual browser suggestion banner on mobile and hides on dismiss',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final router = GoRouter(
+        initialLocation: '/admin/overview',
+        routes: [
+          GoRoute(
+            path: '/admin/overview',
+            builder: (context, state) => const AdminShell(
+              child: SizedBox(width: 200, height: 200),
+            ),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            theme: AppTheme.light,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('admin_browser_suggestion_banner')), findsOneWidget);
+      expect(find.text('Best Viewed on Desktop Browser'), findsOneWidget);
+      expect(find.text('Open in Browser'), findsOneWidget);
+      expect(find.text('Copy Link'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Switch to Bahasa Melayu — banner updates immediately
+      container.read(languageProvider.notifier).setLanguage(AppLanguage.malay);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lebih Sesuai di Pelayar Komputer'), findsOneWidget);
+      expect(find.text('Buka di Pelayar'), findsOneWidget);
+      expect(find.text('Salin Pautan'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Dismiss banner
+      await tester.tap(find.byKey(const ValueKey('admin_banner_dismiss_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('admin_browser_suggestion_banner')), findsNothing);
+    });
+
+    testWidgets('AdminShell hides browser suggestion banner on desktop (1440x900)',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final router = GoRouter(
+        initialLocation: '/admin/overview',
+        routes: [
+          GoRoute(
+            path: '/admin/overview',
+            builder: (context, state) => const AdminShell(
+              child: SizedBox(width: 200, height: 200),
+            ),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp.router(
+            theme: AppTheme.dark,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('admin_browser_suggestion_banner')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('SystemSettingsScreen shows Admin Web Portal card in EN and BM without overflow',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final container = ProviderContainer(
+        overrides: [
+          settingsProvider.overrideWith((ref) => Stream.value(const SystemSettings())),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const Scaffold(body: SystemSettingsScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final openBtn = find.byKey(const ValueKey('admin_settings_open_browser_button'));
+      await tester.ensureVisible(openBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Admin Web Portal'), findsOneWidget);
+      expect(find.text('Open in Web Browser'), findsOneWidget);
+      expect(find.text('Copy Portal Link'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      container.read(languageProvider.notifier).setLanguage(AppLanguage.malay);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Portal Web Admin'), findsOneWidget);
+      expect(find.text('Buka di Pelayar Web'), findsOneWidget);
+      expect(find.text('Salin Pautan Portal'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

@@ -1,12 +1,83 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/localization/translations.dart';
 import '../../../features/auth/auth_provider.dart';
+
+const String kAdminWebPortalUrl =
+    'https://agrograde-d5004.web.app/#/admin/overview';
+
+Future<void> openAdminWebPortal(BuildContext context, AppTranslations t) async {
+  final uri = Uri.parse(kAdminWebPortalUrl);
+  try {
+    final launchedExternal = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+    );
+    if (!launchedExternal) {
+      final launchedDefault = await launchUrl(
+        uri,
+        mode: LaunchMode.platformDefault,
+      );
+      if (!launchedDefault && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              t.pick(
+                'Unable to open web browser. Please copy the link instead.',
+                'Tidak dapat membuka pelayar web. Sila salin pautan ini.',
+              ),
+            ),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  } catch (e) {
+    debugPrint('[AdminWebPortal] Failed to launch browser: $e');
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t.pick(
+              'Unable to open web browser. Please copy the link instead.',
+              'Tidak dapat membuka pelayar web. Sila salin pautan ini.',
+            ),
+          ),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+}
+
+Future<void> copyAdminWebPortalLink(
+  BuildContext context,
+  AppTranslations t,
+) async {
+  await Clipboard.setData(const ClipboardData(text: kAdminWebPortalUrl));
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        t.pick(
+          'Admin portal link copied to clipboard.',
+          'Pautan portal Admin disalin ke papan keratan.',
+        ),
+      ),
+      backgroundColor: AppColors.forest,
+      behavior: SnackBarBehavior.floating,
+    ),
+  );
+}
 
 class AdminShell extends ConsumerStatefulWidget {
   final Widget child;
@@ -17,6 +88,8 @@ class AdminShell extends ConsumerStatefulWidget {
 }
 
 class _AdminShellState extends ConsumerState<AdminShell> {
+  bool _dismissedBrowserBanner = false;
+
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
@@ -54,7 +127,18 @@ class _AdminShellState extends ConsumerState<AdminShell> {
             child: SafeArea(
               top: false, // AppBar handles top safe area on mobile
               bottom: !isWide, // Handle the bottom home indicator on mobile
-              child: widget.child,
+              child: (!isWide && !_dismissedBrowserBanner)
+                  ? Column(
+                      children: [
+                        _AdminBrowserSuggestionBanner(
+                          onDismiss: () {
+                            setState(() => _dismissedBrowserBanner = true);
+                          },
+                        ),
+                        Expanded(child: widget.child),
+                      ],
+                    )
+                  : widget.child,
             ),
           ),
         ],
@@ -512,4 +596,156 @@ class _MobileTopBar extends ConsumerWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => const Size.fromHeight(56);
+}
+
+// ── Mobile Browser Suggestion Banner ──────────────────────────────────────
+
+class _AdminBrowserSuggestionBanner extends ConsumerWidget {
+  final VoidCallback onDismiss;
+  const _AdminBrowserSuggestionBanner({required this.onDismiss});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
+    final t = ref.watch(translationsProvider);
+
+    final bgColor = isDark ? const Color(0xFF162C21) : AppColors.mintLight;
+    final borderColor = isDark
+        ? AppColors.mint.withValues(alpha: 0.28)
+        : AppColors.forest.withValues(alpha: 0.2);
+    final headingColor = isDark ? Colors.white : AppColors.forest;
+    final bodyColor = isDark ? Colors.white70 : AppColors.adminTextMuted;
+    final accentColor = isDark ? AppColors.mint : AppColors.forest;
+
+    return Container(
+      key: const ValueKey('admin_browser_suggestion_banner'),
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            margin: const EdgeInsets.only(top: 2),
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.mint.withValues(alpha: 0.14)
+                  : Colors.white.withValues(alpha: 0.75),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              Icons.open_in_browser_rounded,
+              size: 18,
+              color: accentColor,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  t.pick(
+                    'Best Viewed on Desktop Browser',
+                    'Lebih Sesuai di Pelayar Komputer',
+                  ),
+                  style: AppTextStyles.titleMedium.copyWith(
+                    color: headingColor,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  t.pick(
+                    'For full charts, inventory tables, and exports, open the Admin portal in a web browser.',
+                    'Untuk paparan penuh carta, jadual inventori, dan eksport, buka portal Admin di pelayar web.',
+                  ),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: bodyColor,
+                    fontSize: 11.5,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    ElevatedButton.icon(
+                      key: const ValueKey('admin_banner_open_browser_button'),
+                      onPressed: () => openAdminWebPortal(context, t),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 14),
+                      label: Text(
+                        t.pick('Open in Browser', 'Buka di Pelayar'),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor:
+                            isDark ? AppColors.mint : AppColors.forest,
+                        foregroundColor:
+                            isDark ? AppColors.forestDark : Colors.white,
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('admin_banner_copy_link_button'),
+                      onPressed: () => copyAdminWebPortalLink(context, t),
+                      icon: const Icon(Icons.copy_rounded, size: 14),
+                      label: Text(
+                        t.pick('Copy Link', 'Salin Pautan'),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: accentColor,
+                        side: BorderSide(color: borderColor),
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('admin_banner_dismiss_button'),
+            tooltip: t.pick('Dismiss', 'Tutup'),
+            onPressed: onDismiss,
+            icon: Icon(Icons.close_rounded, size: 18, color: bodyColor),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          ),
+        ],
+      ),
+    );
+  }
 }

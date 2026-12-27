@@ -9,6 +9,7 @@ import '../../../core/localization/translations.dart';
 import '../../../shared/widgets/user_manual_dialog.dart';
 import '../../../shared/widgets/video_manual_dialog.dart';
 import '../../../shared/widgets/project_demo_video_dialog.dart';
+import '../shell/admin_shell.dart';
 
 class SystemSettingsScreen extends ConsumerStatefulWidget {
   const SystemSettingsScreen({super.key});
@@ -530,6 +531,89 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 16),
+
+            // ── Admin Web Portal Section ───────────────────────────────────
+            _SectionCard(
+              title: t.pick(
+                'Admin Web Portal',
+                'Portal Web Admin',
+              ),
+              icon: Icons.open_in_browser_rounded,
+              children: [
+                Text(
+                  t.pick(
+                    'For the best Admin experience with full charts, inventory tables, and exports, open the Admin portal in a desktop web browser or copy the link below.',
+                    'Untuk pengalaman Admin terbaik dengan carta penuh, jadual inventori, dan eksport, buka portal Admin di pelayar web komputer atau salin pautan di bawah.',
+                  ),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: isDark ? Colors.white70 : AppColors.adminTextMuted,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: [
+                      ElevatedButton.icon(
+                        key: const ValueKey('admin_settings_open_browser_button'),
+                        onPressed: () => openAdminWebPortal(context, t),
+                        icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                        label: Text(
+                          t.pick(
+                            'Open in Web Browser',
+                            'Buka di Pelayar Web',
+                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isDark ? AppColors.mint : AppColors.forest,
+                          foregroundColor: isDark ? AppColors.forestDark : Colors.white,
+                          minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('admin_settings_copy_link_button'),
+                        onPressed: () => copyAdminWebPortalLink(context, t),
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                        label: Text(
+                          t.pick(
+                            'Copy Portal Link',
+                            'Salin Pautan Portal',
+                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: isDark ? AppColors.mint : AppColors.forest,
+                          side: BorderSide(
+                            color: isDark
+                                ? AppColors.mint.withValues(alpha: 0.4)
+                                : AppColors.forest.withValues(alpha: 0.35),
+                          ),
+                          minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -560,7 +644,12 @@ class _SectionCard extends StatelessWidget {
             children: [
               Icon(icon, color: isDark ? AppColors.mint : AppColors.forest, size: 20),
               const SizedBox(width: 8),
-              Text(title, style: AppTextStyles.titleMedium.copyWith(color: isDark ? Colors.white : AppColors.adminText)),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTextStyles.titleMedium.copyWith(color: isDark ? Colors.white : AppColors.adminText),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 16),
