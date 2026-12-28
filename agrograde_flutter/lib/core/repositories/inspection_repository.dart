@@ -175,6 +175,11 @@ class InspectionRepository {
       debugPrint('[InspectionRepository] Counter update failed (non-critical): $e');
     }
 
+    await _updateSupplierGoodRate(
+      inspection.supplierId,
+      inspection.supplierName,
+    );
+
     return docRef.id;
   }
 
@@ -213,7 +218,56 @@ class InspectionRepository {
         } catch (e) {
           debugPrint('[InspectionRepository] Supplier counter decrement failed (non-critical): $e');
         }
+        await _updateSupplierGoodRate(
+          inspection.supplierId,
+          inspection.supplierName,
+        );
       }
+    }
+  }
+
+  Future<void> _updateSupplierGoodRate(
+    String supplierId,
+    String supplierName,
+  ) async {
+    if (!_isFirebaseAvailable || supplierId.isEmpty) return;
+    try {
+      QuerySnapshot<Map<String, dynamic>> snap = await _collection
+          .where('supplierId', isEqualTo: supplierId)
+          .get();
+
+      if (snap.docs.isEmpty && supplierName.trim().isNotEmpty) {
+        snap = await _collection
+            .where('supplierName', isEqualTo: supplierName.trim())
+            .get();
+      }
+
+      int total = 0;
+      int good = 0;
+      for (final doc in snap.docs) {
+        final data = doc.data();
+        final fruit = data['fruit'] as String? ?? '';
+        if (!isAllowedFruit(fruit)) continue;
+        total++;
+        final status = InspectionModel.statusFromString(
+          data['status'] as String?,
+        );
+        if (status != InspectionStatus.rotten) {
+          good++;
+        }
+      }
+
+      final double rate = total > 0
+          ? double.parse(((good / total) * 100.0).toStringAsFixed(1))
+          : 0.0;
+
+      final supplierRef = _db.collection('suppliers').doc(supplierId);
+      final supDoc = await supplierRef.get();
+      if (supDoc.exists) {
+        await supplierRef.update({'goodRate': rate});
+      }
+    } catch (e) {
+      debugPrint('[InspectionRepository] Supplier goodRate sync failed (non-critical): $e');
     }
   }
 

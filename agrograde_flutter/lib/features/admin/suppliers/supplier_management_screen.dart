@@ -33,6 +33,7 @@ class SupplierManagementScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final suppliersAsync = ref.watch(suppliersProvider);
+    final goodRates = ref.watch(supplierGoodRatesProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final t = ref.watch(translationsProvider);
 
@@ -170,7 +171,14 @@ class SupplierManagementScreen extends ConsumerWidget {
                         .map(
                           (supplier) => SizedBox(
                             width: cardWidth,
-                            child: _SupplierGalleryCard(supplier: supplier),
+                            child: _SupplierGalleryCard(
+                              supplier: supplier,
+                              goodRate: goodRates[supplier.id] ??
+                                  computeSupplierGoodRate(
+                                    supplier: supplier,
+                                    inspections: const [],
+                                  ),
+                            ),
                           ),
                         )
                         .toList(),
@@ -641,7 +649,11 @@ class _SupplierFormDialogState extends ConsumerState<_SupplierFormDialog> {
 
 class _SupplierGalleryCard extends ConsumerWidget {
   final SupplierModel supplier;
-  const _SupplierGalleryCard({required this.supplier});
+  final double goodRate;
+  const _SupplierGalleryCard({
+    required this.supplier,
+    required this.goodRate,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -655,9 +667,9 @@ class _SupplierGalleryCard extends ConsumerWidget {
         : (isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.35) : const Color(0xFFFEE2E2));
 
     // Good rate color: green if >= 80, amber if >= 50, red otherwise
-    final rateColor = supplier.goodRate >= 80
+    final rateColor = goodRate >= 80
         ? (isDark ? AppColors.mint : AppColors.forest)
-        : supplier.goodRate >= 50
+        : goodRate >= 50
         ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706))
         : (isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626));
 
@@ -794,7 +806,7 @@ class _SupplierGalleryCard extends ConsumerWidget {
                 Column(
                   children: [
                     Text(
-                      '${supplier.goodRate.toStringAsFixed(0)}%',
+                      '${goodRate.toStringAsFixed(0)}%',
                       style: AppTextStyles.titleMedium.copyWith(
                         color: rateColor,
                         fontWeight: FontWeight.bold,
