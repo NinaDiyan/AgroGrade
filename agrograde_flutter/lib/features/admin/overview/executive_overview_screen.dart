@@ -992,7 +992,7 @@ class _FruitQualityBreakdownChart extends ConsumerWidget {
         // Find max single bar value for dynamic Y-axis scaling
         int maxVal = 0;
         for (final f in fruitList) {
-          maxVal = math.max(maxVal, math.max(math.max(f.good, f.ripe), math.max(f.unripe, f.rotten)));
+          maxVal = math.max(maxVal, math.max(f.ripe, math.max(f.unripe, f.rotten)));
         }
         final double maxY = maxVal > 0 ? (maxVal * 1.25).ceilToDouble() : 5;
         final double yInterval = maxY > 20 ? 5 : (maxY > 8 ? 2 : 1);
@@ -1058,7 +1058,6 @@ class _FruitQualityBreakdownChart extends ConsumerWidget {
                     spacing: 8,
                     runSpacing: 4,
                     children: [
-                      _ColorDot(color: AppColors.chartBlue, label: t.good),
                       _ColorDot(color: AppColors.chartGreen, label: t.ripe),
                       _ColorDot(color: AppColors.chartOrange, label: t.unripe),
                       _ColorDot(color: AppColors.chartRed, label: t.rotten),
@@ -1176,12 +1175,6 @@ class _FruitQualityBreakdownChart extends ConsumerWidget {
                               barsSpace: 4,
                               barRods: [
                                 BarChartRodData(
-                                  toY: stat.good.toDouble(),
-                                  color: AppColors.chartBlue,
-                                  width: 9,
-                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
-                                ),
-                                BarChartRodData(
                                   toY: stat.ripe.toDouble(),
                                   color: AppColors.chartGreen,
                                   width: 9,
@@ -1259,12 +1252,9 @@ class _FruitQualityBreakdownChart extends ConsumerWidget {
                                 final String statusName;
                                 switch (rodIndex) {
                                   case 0:
-                                    statusName = t.good;
-                                    break;
-                                  case 1:
                                     statusName = t.ripe;
                                     break;
-                                  case 2:
+                                  case 1:
                                     statusName = t.unripe;
                                     break;
                                   default:
@@ -1340,11 +1330,6 @@ class _FruitQualityBreakdownChart extends ConsumerWidget {
                                   height: 6,
                                   child: Row(
                                     children: [
-                                      if (stat.good > 0)
-                                        Expanded(
-                                          flex: stat.good,
-                                          child: Container(color: AppColors.chartBlue),
-                                        ),
                                       if (stat.ripe > 0)
                                         Expanded(
                                           flex: stat.ripe,
@@ -1370,7 +1355,6 @@ class _FruitQualityBreakdownChart extends ConsumerWidget {
                                 spacing: 6,
                                 runSpacing: 4,
                                 children: [
-                                  _fruitMiniChip(t.good, stat.good, AppColors.chartBlue, isDark),
                                   _fruitMiniChip(t.ripe, stat.ripe, AppColors.chartGreen, isDark),
                                   _fruitMiniChip(t.unripe, stat.unripe, AppColors.chartOrange, isDark),
                                   _fruitMiniChip(t.rotten, stat.rotten, AppColors.chartRed, isDark),

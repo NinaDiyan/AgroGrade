@@ -121,6 +121,43 @@ void main() {
       expect(find.text('Recent Inspection Activity'), findsOneWidget);
       expect(find.text('Pisang'), findsWidgets);
       expect(find.text('Oren'), findsWidgets);
+
+      // Verify "Good" legend and mini-chip are removed from Fruit Quality Breakdown by Type
+      final breakdownContainer = find
+          .ancestor(
+            of: find.text('Fruit Quality Breakdown by Type'),
+            matching: find.byType(Container),
+          )
+          .first;
+      expect(
+        find.descendant(of: breakdownContainer, matching: find.text('Good')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: breakdownContainer,
+          matching: find.textContaining('Good:'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: breakdownContainer,
+          matching: find.text('Ripe (Good)'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: breakdownContainer,
+          matching: find.text('Unripe (Good)'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: breakdownContainer, matching: find.text('Rotten')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('Handles empty real-time data gracefully without errors', (tester) async {
